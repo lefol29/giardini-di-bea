@@ -792,6 +792,63 @@ h1 {
   margin: 14px 0 18px;
   color: #1f3c31;
 }
+.feed-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe27c 0%, #f5b93a 100%);
+  color: #3c2606;
+  font-size: 14.5px;
+  font-weight: 850;
+  border: 1px solid #fff0b3;
+  box-shadow:
+    inset 0 1px 0 #fff9dc,
+    0 3px 0 #c98c1c,
+    0 10px 20px #8f5f0c2e;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s, background 0.18s;
+}
+.feed-btn small {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #6b4308;
+  background: #fff8de99;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.feed-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 #fff9dc,
+    0 1px 0 #c98c1c,
+    0 4px 10px #8f5f0c28;
+}
+.feed-btn.eating {
+  background: linear-gradient(180deg, #ffadc2 0%, #ff7696 100%);
+  color: #4f1022;
+  border-color: #ffd9e3;
+  box-shadow:
+    inset 0 1px 0 #ffeef3,
+    0 3px 0 #d1486b,
+    0 10px 22px #a32a4838;
+  cursor: default;
+  animation: feedPulse 0.42s ease-in-out infinite alternate;
+}
+.feed-btn.eating svg {
+  fill: currentColor;
+}
+@keyframes feedPulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
 .round {
   width: 40px;
   height: 40px;
@@ -878,6 +935,10 @@ h1 {
     border-color: #b4d8b9;
     transform: translateY(-2px);
   }
+  .feed-btn:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
 }
 
 /* Portrait & mobile layouts */
@@ -925,6 +986,14 @@ h1 {
   .details p {
     font-size: 14.5px;
     margin: 10px 0 14px;
+  }
+  .feed-btn {
+    padding: 9px 14px;
+    font-size: 13.5px;
+    margin: 0 0 12px;
+  }
+  .feed-btn small {
+    font-size: 11px;
   }
   .full {
     display: none;

@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { applyLight } from './exposure'
 import { animal } from './animals'
-import { species, type FocusId, type Mood, type Season, type Species } from '../guide'
+import { species, type AnimalId, type FocusId, type Mood, type Season, type Species } from '../guide'
 import { ground, landscape, river, width } from './landscape'
 import { alpine, stream, pollen, petals, dandelionSeeds } from './atmosphere'
 import { createContraptions } from './contraptions'
 import { createExpansions, type HitMeta } from './expansions'
+import { createFeedingSystem, type AnimalMouth } from './feeding'
 import { Batch, lights, type XYZ, pi, sin, cos, clamp } from './model'
 
 function shadowTexture() {
@@ -109,6 +110,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const { water, falls, rings, foam, flecks, time, waterMood, waterSeason } = stream()
   const contraptions = createContraptions()
   const expansions = createExpansions()
+  const feeding = createFeedingSystem()
   const terrainUniforms = applyLight([main, meadow], baked)
   const [sun, hemi, rim] = lights(32, 2048)
   const dust = pollen()
@@ -149,6 +151,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     flecks,
     contraptions.group,
     expansions.group,
+    feeding.group,
     dust,
     blossomPetals,
     seedCloud.points,
@@ -409,6 +412,49 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     return false
   }
 
+  function getAnimalMouth(id: AnimalId): AnimalMouth {
+    const actor = actors.find((a) => a.id === id)
+    if (actor) {
+      const { s, root } = actor
+      const yaw = root.rotation.y
+      const fwd =
+        id === 'orso'
+          ? 0.9 * s
+          : id === 'castoro'
+            ? 0.82 * s
+            : id === 'scoiattolo'
+              ? 0.72 * s
+              : id === 'ape'
+                ? 0.82 * s
+                : id === 'pesce'
+                  ? 0.86 * s
+                  : 0.68 * s
+      const yOff =
+        id === 'orso'
+          ? 1.26 * s
+          : id === 'castoro'
+            ? 1.04 * s
+            : id === 'scoiattolo'
+              ? 1.18 * s
+              : id === 'ape'
+                ? -0.06 * s
+                : id === 'pesce'
+                  ? -0.06 * s
+                  : 0.74 * s
+      return {
+        pos: [root.position.x + sin(yaw) * fwd, root.position.y + yOff, root.position.z + cos(yaw) * fwd],
+      }
+    }
+    return expansions.getExtraMouth(id as Exclude<AnimalId, Species>)
+  }
+
+  function feedAnimal(id: AnimalId, camPos: T.Vector3, t: number) {
+    const mouth = getAnimalMouth(id)
+    feeding.trigger(id, mouth, [camPos.x, camPos.y, camPos.z], t)
+    attractPos.set(mouth.pos[0], mouth.pos[1] + 0.35, mouth.pos[2])
+    attractStrength = Math.max(attractStrength, 0.75)
+  }
+
   function update(
     t: number,
     selected: FocusId | null,
@@ -523,7 +569,8 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     seedCloud.points.material.uniforms.pixels.value = pixels
     time.value = t
     contraptions.update(t, moodVal, stepDt, windBurst, attractPos, attractStrength)
-    expansions.update(t, stepDt, moodVal, seasonVec, windBurst)
+    feeding.update(t, getAnimalMouth)
+    expansions.update(t, stepDt, moodVal, seasonVec, windBurst, feeding.getActiveReaction())
 
     clouds.position.x = sin(t * 0.025) * 14
     clouds.position.y = sin(t * 0.06) * 0.25
@@ -542,6 +589,9 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       const { id, i, home, root, head, tail, wings, s, angle, shadow } = actor
       const f = i + t * 1.63
       const focus = selected === id
+      const fr = feeding.getReaction(id)
+      const munch = fr.munch
+      const happy = fr.happy
       root.visible = shadow.visible = true
 
       if (t === 0) {
@@ -551,14 +601,14 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
         root.position.copy(home)
         root.rotation.set(0, angle, 0)
       } else {
-        actor.wanderTime += stepDt * (focus ? 0.16 : 1.0)
+        actor.wanderTime += stepDt * (focus ? (fr.active ? 0.04 : 0.16) : 1.0)
       }
       const w = actor.wanderTime
 
       head.rotation.y = 0.108 * sin(f * 0.61) - (focus ? 0.18 : 0) * angle
       head.rotation.z = 0.055 * cos(f * 0.52)
-      head.rotation.x = -0.072 + 0.062 * sin(f)
-      root.scale.y = s * (1 + 0.018 * sin(f))
+      head.rotation.x = -0.072 + 0.062 * sin(f) + munch * 0.42
+      root.scale.y = s * (1 + 0.018 * sin(f) + munch * 0.06 + happy * 0.09)
 
       if (id === 'orso') {
         if (t > 0) {
@@ -569,9 +619,9 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           const vz = 0.72 * 0.48 * cos(w * 0.48)
           actor.baseY = gy
           actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.5, 0, 1))
-          root.position.set(x, gy + Math.abs(sin(w * 2.8)) * 0.055, z)
+          root.position.set(x, gy + Math.abs(sin(w * 2.8)) * 0.055 + happy * 0.24, z)
           root.rotation.y = actor.heading
-          root.rotation.z = sin(w * 2.8) * 0.045
+          root.rotation.z = sin(w * 2.8) * 0.045 + sin(t * 10) * happy * 0.06
           shadow.position.set(x, gy + 0.084, z)
         }
         lastBearWander = w
@@ -583,13 +633,14 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           const vz = 0.95 * 0.34 * cos(w * 0.34)
           actor.baseY = home.y
           actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.2, 0, 1))
-          root.position.set(x, home.y + 0.043 * sin(f), z)
+          root.position.set(x, home.y + 0.043 * sin(f) + happy * 0.22, z)
           root.rotation.y = actor.heading + 0.08 * cos(f * 0.62)
           shadow.position.set(x, 0.016, z)
         } else {
           root.position.y = home.y + 0.043 * sin(f)
           root.rotation.y = angle + 0.107 * cos(f * 0.62)
         }
+        tail.rotation.x = sin(t * 14) * happy * 0.18
         rings[0].position.set(root.position.x, 0.026, root.position.z)
       } else if (id === 'scoiattolo') {
         if (t > 0) {
@@ -598,17 +649,17 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           if (c.moving) {
             actor.heading = lerpAngle(actor.heading, Math.atan2(c.dx, c.dz), clamp(stepDt * 8, 0, 1))
           }
-          root.position.set(c.x, c.baseY + c.arcY, c.z)
+          root.position.set(c.x, c.baseY + c.arcY + happy * 0.28, c.z)
           root.rotation.y = actor.heading
           shadow.position.set(c.x, c.baseY + 0.08, c.z)
           shadow.scale.setScalar((1 - c.arcY * 0.5) * 2.1)
         }
-        tail.rotation.z = 0.084 * sin(f * 1.4)
+        tail.rotation.z = 0.084 * sin(f * 1.4) + sin(t * 16) * (munch + happy) * 0.18
       } else if (id === 'ape') {
         if (t > 0) {
           const x = home.x + 1.55 * sin(w * 0.42)
           const z = home.z + 1.45 * sin(w * 0.28)
-          const y = home.y + 0.28 * sin(w * 0.84) + sin(t * 3) * 0.08
+          const y = home.y + 0.28 * sin(w * 0.84) + sin(t * 3) * 0.08 + happy * 0.24
           const vx = 1.55 * 0.42 * cos(w * 0.42)
           const vz = 1.45 * 0.28 * cos(w * 0.28)
           actor.baseY = home.y
@@ -622,7 +673,9 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           root.position.x = home.x + 0.289 * sin(t * 1.32)
           root.rotation.y = angle - 0.198 + 0.159 * cos(t * 1.3)
         }
-        wings.forEach((wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.52 * sin(t * 34)))
+        wings.forEach(
+          (wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.52 * sin(t * (34 + (munch + happy) * 14))),
+        )
       } else if (id === 'pesce') {
         const jump = Math.pow(clamp(sin(t * 1.461), 0, 1), 4)
         if (t > 0) {
@@ -634,14 +687,14 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           const vz = 1.4 * 0.36 * sin(w * 0.36)
           actor.baseY = home.y
           actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.5, 0, 1))
-          root.position.set(x, home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump, rawZ)
+          root.position.set(x, home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump + happy * 0.32, rawZ)
           root.rotation.y = actor.heading
           shadow.position.set(x, 0.016, rawZ)
         } else {
           root.position.y = home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump
         }
         root.rotation.x = -0.204 - jump * 0.418
-        tail.rotation.y = sin(t * 4.8) * 0.173
+        tail.rotation.y = sin(t * (4.8 + happy * 9)) * (0.173 + happy * 0.14)
         rings[3].position.set(root.position.x, 0.026, root.position.z)
         const fDrop = clamp(sin(t * 1.461), 0, 1)
         drops.visible = fDrop > 0.04
@@ -654,7 +707,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
           if (c.moving) {
             actor.heading = lerpAngle(actor.heading, Math.atan2(c.dx, c.dz), clamp(stepDt * 9, 0, 1))
           }
-          root.position.set(c.x, c.baseY + c.arcY, c.z)
+          root.position.set(c.x, c.baseY + c.arcY + happy * 0.34, c.z)
           root.rotation.y = actor.heading
           shadow.position.set(c.x, c.baseY + 0.02, c.z)
           shadow.scale.setScalar((1 - c.arcY * 0.45) * 1.65)
@@ -663,6 +716,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       }
     }
 
+    const bearFeed = feeding.getReaction('orso')
     const fc = t * 2.1 + 1.4
     if (t > 0) {
       const cx = cubHome.x + 1.45 * sin(lastBearWander * 0.24)
@@ -670,15 +724,19 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       const cgy = ground(cx, cz) - 0.04
       const cvx = 1.45 * 0.24 * cos(lastBearWander * 0.24)
       const cvz = 0.72 * 0.48 * cos(lastBearWander * 0.48)
-      cubParts.root.position.set(cx, cgy + Math.abs(sin(lastBearWander * 3.8)) * 0.075, cz)
+      cubParts.root.position.set(
+        cx,
+        cgy + Math.abs(sin(lastBearWander * 3.8)) * 0.075 + bearFeed.happy * 0.22,
+        cz,
+      )
       cubParts.root.rotation.y = Math.atan2(cvx, cvz)
       cubParts.root.rotation.z = sin(lastBearWander * 3.8) * 0.06
       cubShadow.position.set(cx, cgy + 0.08, cz)
     }
-    cubParts.root.scale.y = cubScale * (1 + 0.024 * sin(fc))
+    cubParts.root.scale.y = cubScale * (1 + 0.024 * sin(fc) + bearFeed.happy * 0.08)
     cubParts.head.rotation.y = 0.16 * sin(fc * 0.72)
     cubParts.head.rotation.z = 0.08 * cos(fc * 0.55)
-    cubParts.head.rotation.x = -0.05 + 0.08 * sin(fc)
+    cubParts.head.rotation.x = -0.05 + 0.08 * sin(fc) + bearFeed.munch * 0.35
 
     const fb = t * 1.5 + 0.9
     if (t > 0) {
@@ -777,6 +835,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     pokeMeadow,
     setAmbientAttract,
     triggerHit,
+    feedAnimal,
     getNotePos: expansions.getNotePos,
     getChickPositions: expansions.getChickPositions,
     getExtraAnimalPos: expansions.getExtraAnimalPos,

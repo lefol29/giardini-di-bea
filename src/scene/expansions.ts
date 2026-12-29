@@ -3,6 +3,11 @@ import { Batch, type XYZ, pi, sin, cos, clamp } from './model'
 import { ground } from './landscape'
 import { extraAnimal } from './animals'
 import { beaNoteIds, beaNotes, type BeaNoteId, type ExtraSpecies } from '../guide'
+import type { AnimalMouth, FeedReaction } from './feeding'
+
+function mouthFrom(pos: XYZ, yaw: number, fwd: number, yOff: number): XYZ {
+  return [pos[0] + sin(yaw) * fwd, pos[1] + yOff, pos[2] + cos(yaw) * fwd]
+}
 
 export type HitMeta =
   | { kind: 'note'; id: BeaNoteId }
@@ -97,10 +102,15 @@ function buildCrystalCaveAndXylophone(hitTargets: T.Object3D[]) {
     getOtterPos(): XYZ {
       return otterPos
     },
+    getOtterMouth(): AnimalMouth {
+      return { pos: mouthFrom(otterPos, otter.root.rotation.y, 0.48, 0.44) }
+    },
     boost() {
       boostEnergy = 1.0
     },
-    update(t: number, dt: number) {
+    update(t: number, dt: number, feed?: FeedReaction) {
+      const munch = feed?.id === 'lontra' ? feed.munch : 0
+      const happy = feed?.id === 'lontra' ? feed.happy : 0
       boostEnergy = Math.max(0, boostEnergy - dt * 0.9)
       const rate = 0.9 + boostEnergy * 2.4
       const cycle = (t * rate) % 3
@@ -125,6 +135,7 @@ function buildCrystalCaveAndXylophone(hitTargets: T.Object3D[]) {
         otterPos[2] = otterHome[2]
         otter.root.position.set(...otterHome)
         otter.root.rotation.set(0, 0.62, 0)
+        otter.head.rotation.x = 0
         return
       }
       const p = (t * 0.115) % 1
@@ -158,9 +169,11 @@ function buildCrystalCaveAndXylophone(hitTargets: T.Object3D[]) {
       otterPos[0] = ox
       otterPos[1] = oy
       otterPos[2] = oz
-      otter.root.position.set(ox, oy, oz)
+      otter.root.position.set(ox, oy + happy * 0.25, oz)
+      otter.root.rotation.z = sin(t * 10) * happy * 0.1
+      otter.head.rotation.x = munch * 0.42
       otter.head.rotation.y = sin(t * 2.1) * 0.18
-      otter.tail.rotation.y = sin(t * 5.2) * 0.24
+      otter.tail.rotation.y = sin(t * (5.2 + (munch + happy) * 9)) * (0.24 + happy * 0.22)
     },
   }
 }
@@ -311,6 +324,9 @@ function buildDandelionPlateauAndZipline(hitTargets: T.Object3D[]) {
     getBunnyPos(): XYZ {
       return bAPos
     },
+    getBunnyMouth(): AnimalMouth {
+      return { pos: mouthFrom(bAPos, bunnyA.root.rotation.y, 0.42, 0.58) }
+    },
     blowDandelion(idx: number, t: number): XYZ | null {
       const d = dandelions[idx]
       if (!d) return null
@@ -321,7 +337,9 @@ function buildDandelionPlateauAndZipline(hitTargets: T.Object3D[]) {
     boost() {
       boostEnergy = 1.0
     },
-    update(t: number, dt: number, windBoost: number) {
+    update(t: number, dt: number, windBoost: number, feed?: FeedReaction) {
+      const munch = feed?.id === 'coniglio' ? feed.munch : 0
+      const happy = feed?.id === 'coniglio' ? feed.happy : 0
       boostEnergy = Math.max(0, boostEnergy - dt * 0.65)
       const breeze = Math.max(windBoost, boostEnergy)
 
@@ -346,13 +364,14 @@ function buildDandelionPlateauAndZipline(hitTargets: T.Object3D[]) {
       bAPos[0] = a.x
       bAPos[1] = ground(a.x, a.z) + a.arc
       bAPos[2] = a.z
-      bunnyA.root.position.set(...bAPos)
+      bunnyA.root.position.set(bAPos[0], bAPos[1] + happy * 0.32, bAPos[2])
       if (a.moving) bunnyA.root.rotation.y = Math.atan2(a.dx, a.dz)
-      bunnyA.head.rotation.x = sin(t * 3.1) * 0.08
+      bunnyA.head.rotation.x = sin(t * 3.1) * 0.08 + munch * 0.42
 
       const b = sampleHop(bBStops, t * 0.11 + 0.45)
-      bunnyB.root.position.set(b.x, ground(b.x, b.z) + b.arc, b.z)
+      bunnyB.root.position.set(b.x, ground(b.x, b.z) + b.arc + happy * 0.32, b.z)
       if (b.moving) bunnyB.root.rotation.y = Math.atan2(b.dx, b.dz)
+      bunnyB.head.rotation.x = munch * 0.42
       bunnyB.head.rotation.y = sin(t * 2.3) * 0.18
     },
   }
@@ -427,11 +446,21 @@ function buildTurtleLagoonAndFerry(hitTargets: T.Object3D[]) {
     getKingfisherPos(): XYZ {
       return kPos
     },
+    getTurtleMouth(): AnimalMouth {
+      return { pos: mouthFrom(tPos, turtle.root.rotation.y, 0.83, 0.22) }
+    },
+    getKingfisherMouth(): AnimalMouth {
+      return { pos: mouthFrom(kPos, king.root.rotation.y, 0.56, 0.36) }
+    },
     boost() {
       boostEnergy = 1.0
       nutPhase = 0.02
     },
-    update(t: number, dt: number) {
+    update(t: number, dt: number, feed?: FeedReaction) {
+      const tMunch = feed?.id === 'tartaruga' ? feed.munch : 0
+      const tHappy = feed?.id === 'tartaruga' ? feed.happy : 0
+      const kMunch = feed?.id === 'martin' ? feed.munch : 0
+      const kHappy = feed?.id === 'martin' ? feed.happy : 0
       boostEnergy = Math.max(0, boostEnergy - dt * 0.65)
       const f = 0.5 - 0.5 * cos(t * (0.58 + boostEnergy * 1.4))
       ferry.position.set(-6.2 + f * 1.8, 0.04 + sin(t * 2.5) * 0.025, 9.6 + f * 0.2)
@@ -459,8 +488,10 @@ function buildTurtleLagoonAndFerry(hitTargets: T.Object3D[]) {
       tPos[0] = tHome[0] + sin(t * 0.16) * 0.28
       tPos[1] = tHome[1]
       tPos[2] = tHome[2] + cos(t * 0.12) * 0.18
-      turtle.root.position.set(...tPos)
+      turtle.root.position.set(tPos[0], tPos[1] + tHappy * 0.12, tPos[2])
       turtle.root.rotation.y = 0.52 + sin(t * 0.18) * 0.42
+      turtle.root.rotation.z = sin(t * 10) * tHappy * 0.14
+      turtle.head.rotation.x = tMunch * 0.38
       turtle.head.rotation.y = sin(t * 0.7) * 0.22
 
       const kp = (t * 0.125) % 1
@@ -468,18 +499,22 @@ function buildTurtleLagoonAndFerry(hitTargets: T.Object3D[]) {
         kPos[0] = kHome[0]
         kPos[1] = kHome[1]
         kPos[2] = kHome[2]
-        king.root.position.set(...kPos)
+        king.root.position.set(kPos[0], kPos[1] + kHappy * 0.2, kPos[2])
         king.root.rotation.set(0, -0.78 + sin(t * 1.4) * 0.35, 0)
-        king.wings.forEach((w) => (w.rotation.z = 0))
+        king.head.rotation.x = kMunch * 0.45
+        const extraFlap = (kMunch * 0.25 + kHappy * 0.72) * Math.abs(sin(t * 28))
+        king.wings[0].rotation.z = -extraFlap
+        king.wings[1].rotation.z = extraFlap
       } else {
         const u = (kp - 0.72) / 0.28
         const arc = sin(u * pi)
         kPos[0] = kHome[0] + sin(u * pi * 2) * 0.72
         kPos[2] = kHome[2] - arc * 1.45
         kPos[1] = kHome[1] * (1 - arc * 0.78) + 0.18
-        king.root.position.set(...kPos)
+        king.root.position.set(kPos[0], kPos[1] + kHappy * 0.2, kPos[2])
         king.root.rotation.set(0.22 * cos(u * pi * 2), -0.6 + u * pi * 2, 0)
-        const flap = sin(t * 28) * 0.65
+        king.head.rotation.x = kMunch * 0.45
+        const flap = sin(t * 28) * (0.65 + kHappy * 0.25)
         king.wings[0].rotation.z = flap
         king.wings[1].rotation.z = -flap
       }
@@ -559,10 +594,15 @@ function buildSunflowerTerraceAndHoneyScrew(hitTargets: T.Object3D[]) {
     getHedgehogPos(): XYZ {
       return hPos
     },
+    getHedgehogMouth(): AnimalMouth {
+      return { pos: mouthFrom(hPos, hog.root.rotation.y, 0.64, 0.22) }
+    },
     boost() {
       boostEnergy = 1.0
     },
-    update(t: number, dt: number) {
+    update(t: number, dt: number, feed?: FeedReaction) {
+      const munch = feed?.id === 'riccio' ? feed.munch : 0
+      const happy = feed?.id === 'riccio' ? feed.happy : 0
       boostEnergy = Math.max(0, boostEnergy - dt * 0.7)
       gearAngle += dt * (1.4 + boostEnergy * 6.0)
       gearA.rotation.z = gearAngle
@@ -581,8 +621,10 @@ function buildSunflowerTerraceAndHoneyScrew(hitTargets: T.Object3D[]) {
       hPos[0] = hx
       hPos[1] = ground(hx, hz) + Math.abs(sin(t * 3.5)) * 0.025
       hPos[2] = hz
-      hog.root.position.set(...hPos)
+      hog.root.position.set(hx, hPos[1] + happy * 0.22, hz)
       hog.root.rotation.y = Math.atan2(cos(t * 0.28) * 0.65, -sin(t * 0.28) * 0.55)
+      hog.root.rotation.z = sin(t * 12) * happy * 0.1
+      hog.head.rotation.x = munch * 0.42
       hog.head.rotation.y = sin(t * 2.6) * 0.16
     },
   }
@@ -802,7 +844,15 @@ function buildCabinChicks(hitTargets: T.Object3D[]) {
         (actors[0].pos[2] + actors[1].pos[2]) * 0.5,
       ]
     },
-    update(t: number, dt: number) {
+    getPairMouth(): AnimalMouth {
+      return {
+        pos: mouthFrom(actors[0].pos, actors[0].root.rotation.y, 0.42, 0.41),
+        secondaryPos: mouthFrom(actors[1].pos, actors[1].root.rotation.y, 0.42, 0.41),
+      }
+    },
+    update(t: number, dt: number, feed?: FeedReaction) {
+      const munch = feed?.id === 'pulcini' ? feed.munch : 0
+      const happy = feed?.id === 'pulcini' ? feed.happy : 0
       for (const a of actors) {
         if (t === 0) {
           a.boost = 0
@@ -830,7 +880,8 @@ function buildCabinChicks(hitTargets: T.Object3D[]) {
 
         const idleHop = Math.pow(Math.max(0, sin(t * 2.1 + a.phase * 1.7)), 6) * 0.1
         const boostHop = sin(a.boost * pi) * 0.34
-        const cy = gy + idleHop + boostHop
+        const feedHop = happy * 0.34
+        const cy = gy + idleHop + boostHop + feedHop
 
         a.pos[0] = cx
         a.pos[1] = cy
@@ -838,20 +889,20 @@ function buildCabinChicks(hitTargets: T.Object3D[]) {
         a.root.position.set(cx, cy, cz)
 
         a.root.rotation.y = a.yaw + sin(t * 0.65 + a.phase) * 0.24
-        a.root.rotation.z = sin(t * 2.2 + a.phase) * (0.04 + a.boost * 0.06)
+        a.root.rotation.z = sin(t * 2.2 + a.phase) * (0.04 + a.boost * 0.06 + happy * 0.08)
 
         const peckWave = Math.pow(Math.max(0, sin(t * 0.85 + a.phase * 2.1)), 10)
-        a.head.rotation.x = peckWave * 0.48 + sin(t * 2.6 + a.phase) * 0.05
+        a.head.rotation.x = peckWave * 0.48 + munch * 0.58 + sin(t * 2.6 + a.phase) * 0.05
         a.head.rotation.y = sin(t * 1.2 + a.phase * 1.3) * 0.22
         a.tail.rotation.y = sin(t * 5.2 + a.phase) * 0.18
 
-        const flapAmp = 0.08 + idleHop * 2.8 + a.boost * 0.72
-        const flapFreq = 12 + a.boost * 24
+        const flapAmp = 0.08 + idleHop * 2.8 + a.boost * 0.72 + munch * 0.25 + happy * 0.65
+        const flapFreq = 12 + a.boost * 24 + (munch + happy) * 18
         a.wings.forEach((w, j) => {
           w.rotation.z = (j ? 1 : -1) * Math.abs(sin(t * flapFreq + a.phase)) * flapAmp
         })
 
-        const shScale = clamp(1 - (idleHop + boostHop) * 0.65, 0.58, 1)
+        const shScale = clamp(1 - (idleHop + boostHop + feedHop) * 0.65, 0.58, 1)
         a.shadow.position.set(cx, gy + 0.04, cz)
         a.shadow.scale.setScalar(shScale)
         a.proxy.position.set(cx, cy + 0.36, cz)
@@ -888,14 +939,15 @@ export function createExpansions() {
     moodVal: number,
     seasonWeights: T.Vector4,
     windBoost: number,
+    feedReact?: FeedReaction,
   ) {
-    cave.update(t, dt)
-    plateau.update(t, dt, windBoost)
-    lagoon.update(t, dt)
-    terrace.update(t, dt)
+    cave.update(t, dt, feedReact)
+    plateau.update(t, dt, windBoost, feedReact)
+    lagoon.update(t, dt, feedReact)
+    terrace.update(t, dt, feedReact)
     snowChute.update(t, seasonWeights.w)
     notes.update(t, moodVal)
-    chicks.update(t, dt)
+    chicks.update(t, dt, feedReact)
   }
 
   function trigger(
@@ -922,6 +974,15 @@ export function createExpansions() {
     return chicks.getPairCenter()
   }
 
+  function getExtraMouth(id: ExtraSpecies): AnimalMouth {
+    if (id === 'lontra') return cave.getOtterMouth()
+    if (id === 'coniglio') return plateau.getBunnyMouth()
+    if (id === 'tartaruga') return lagoon.getTurtleMouth()
+    if (id === 'martin') return lagoon.getKingfisherMouth()
+    if (id === 'riccio') return terrace.getHedgehogMouth()
+    return chicks.getPairMouth()
+  }
+
   return {
     group,
     hitTargets,
@@ -930,5 +991,6 @@ export function createExpansions() {
     getNotePos: notes.getNotePos,
     getChickPositions: chicks.getChickPositions,
     getExtraAnimalPos,
+    getExtraMouth,
   }
 }

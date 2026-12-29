@@ -28,6 +28,7 @@ import {
   zoneGuide,
   habitatGuide,
   beaNotes,
+  type AnimalId,
   type BeaNoteId,
   type ExtraSpecies,
   type FocusId,
@@ -42,6 +43,7 @@ import { clamp, cos, sin } from './scene/model'
 export type Selection = FocusId | null
 export type ReserveMode = 'overview' | 'trail'
 export type TrailStep = { seq: number; delta: number }
+export type FeedRequest = { seq: number; id: AnimalId } | null
 export type ReserveProps = {
   selected: Selection
   choose: (id: Selection) => void
@@ -52,6 +54,7 @@ export type ReserveProps = {
   trailAuto: boolean
   trailSpeed: number
   trailStep: TrailStep
+  feedRequest?: FeedRequest
   onTrailStation: (idx: number) => void
   reset: number
   ready: () => void
@@ -128,6 +131,7 @@ function Scene({
   trailAuto,
   trailSpeed,
   trailStep,
+  feedRequest,
   onTrailStation,
   controls,
   dragging,
@@ -149,6 +153,7 @@ function Scene({
   | 'trailAuto'
   | 'trailSpeed'
   | 'trailStep'
+  | 'feedRequest'
   | 'onTrailStation'
 > & {
   controls: MutableRefObject<Controls>
@@ -169,6 +174,7 @@ function Scene({
   useEffect(() => () => cache.dispose(), [cache])
 
   const motion = useRef({ init: true, pitch: 0, yaw: 0, dx: 0, dy: 0 })
+  const lastFeedSeq = useRef(0)
   const trailRef = useRef({
     wasActive: false,
     u: 0,
@@ -292,6 +298,12 @@ function Scene({
           }
         }
       }
+      invalidate()
+    }
+
+    if (feedRequest && feedRequest.seq !== lastFeedSeq.current) {
+      lastFeedSeq.current = feedRequest.seq
+      w.feedAnimal(feedRequest.id, cam.position, t)
       invalidate()
     }
 
@@ -632,6 +644,7 @@ export default function Reserve({
   trailAuto,
   trailSpeed,
   trailStep,
+  feedRequest,
   onTrailStation,
   reset,
   ready,
@@ -650,7 +663,7 @@ export default function Reserve({
 
   useEffect(() => {
     draw.current()
-  }, [mood, season, mode, trailAuto, trailSpeed, trailStep, selected, reset])
+  }, [mood, season, mode, trailAuto, trailSpeed, trailStep, feedRequest, selected, reset])
 
   useEffect(() => {
     const downKey = (e: KeyboardEvent) => {
@@ -804,6 +817,7 @@ export default function Reserve({
           trailAuto={trailAuto}
           trailSpeed={trailSpeed}
           trailStep={trailStep}
+          feedRequest={feedRequest}
           onTrailStation={onTrailStation}
           controls={controls}
           dragging={dragging}

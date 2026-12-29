@@ -9,6 +9,7 @@ import {
   Flower2,
   Footprints,
   Gem,
+  Heart,
   Home,
   Leaf,
   MapPin,
@@ -30,9 +31,9 @@ import {
   Wind,
   X,
 } from 'lucide-react'
-import type { ReserveMode, Selection, TrailStep } from './Reserve'
+import type { FeedRequest, ReserveMode, Selection, TrailStep } from './Reserve'
 import { Poster, supports3D } from './Poster'
-import { setSoundMuted } from './scene/soundscape'
+import { playFeedSequence, setSoundMuted } from './scene/soundscape'
 import { trailStations } from './scene/path'
 import {
   species,
@@ -330,10 +331,14 @@ function Details({
   id,
   choose,
   step,
+  onFeed,
+  feeding,
 }: {
   id: FocusId
   choose: Choose
   step: (by: number) => void
+  onFeed?: (id: AnimalId) => void
+  feeding?: boolean
 }) {
   if (isSpecies(id) || isExtra(id)) {
     const info = isSpecies(id) ? guide[id] : extraGuide[id]
@@ -355,6 +360,18 @@ function Details({
         <h2>{info.title}</h2>
         <i>{info.latin}</i>
         <p>{info.note}</p>
+        {onFeed && (
+          <button
+            type="button"
+            className={'feed-btn' + (feeding ? ' eating' : '')}
+            disabled={feeding}
+            onClick={() => onFeed(id)}
+          >
+            <Heart size={16} aria-hidden="true" />
+            <span>{feeding ? 'Gnam! Gli piace!' : info.foodAction}</span>
+            {!feeding && <small>{info.food}</small>}
+          </button>
+        )}
         <div className="pager">
           <button
             type="button"
@@ -774,6 +791,9 @@ function App() {
   const [speedIdx, setSpeedIdx] = useState(1)
   const [trailStep, setTrailStep] = useState<TrailStep>({ seq: 0, delta: 0 })
   const [stationIdx, setStationIdx] = useState(0)
+  const [feedReq, setFeedReq] = useState<FeedRequest>(null)
+  const [feedingId, setFeedingId] = useState<AnimalId | null>(null)
+  const feedTimer = useRef<number | null>(null)
 
   const ready = useCallback(() => setLoaded(true), [])
   const moved = useCallback(() => setDirty(true), [])
@@ -783,8 +803,30 @@ function App() {
     setTrailAuto(false)
     setSelected(id)
     setDirty(false)
+    setFeedingId(null)
+    if (feedTimer.current !== null) {
+      window.clearTimeout(feedTimer.current)
+      feedTimer.current = null
+    }
     setReset((k) => k + 1)
     if (isNote(id)) setFoundNotes((prev) => (prev.includes(id) ? prev : [...prev, id]))
+  }, [])
+
+  const handleFeed = useCallback((id: AnimalId) => {
+    setFeedReq((prev) => ({ seq: (prev?.seq ?? 0) + 1, id }))
+    setFeedingId(id)
+    playFeedSequence(id === 'pulcini', 0)
+    if (feedTimer.current !== null) window.clearTimeout(feedTimer.current)
+    feedTimer.current = window.setTimeout(() => {
+      setFeedingId(null)
+      feedTimer.current = null
+    }, 2100)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (feedTimer.current !== null) window.clearTimeout(feedTimer.current)
+    }
   }, [])
 
   const toggleMode = useCallback(() => {
@@ -894,6 +936,7 @@ function App() {
               trailAuto={trailAuto}
               trailSpeed={speeds[speedIdx]}
               trailStep={trailStep}
+              feedRequest={feedReq}
               onTrailStation={setStationIdx}
               reset={reset}
               choose={choose}
@@ -937,7 +980,15 @@ function App() {
         </div>
       </header>
 
-      {selected && mode !== 'trail' && <Details id={selected} choose={choose} step={stepFocus} />}
+      {selected && mode !== 'trail' && (
+        <Details
+          id={selected}
+          choose={choose}
+          step={stepFocus}
+          onFeed={handleFeed}
+          feeding={feedingId === selected}
+        />
+      )}
 
       <div className="bottom">
         {mode === 'trail' ? (

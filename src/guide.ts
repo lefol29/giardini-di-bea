@@ -69,7 +69,7 @@ export const seasonLabels: Record<Season, string> = {
 
 export const guide: Record<
   Species,
-  { name: string; title: string; latin: string; place: string; note: string }
+  { name: string; title: string; latin: string; place: string; note: string; food: string; foodAction: string }
 > = {
   orso: {
     name: 'Orso',
@@ -77,6 +77,8 @@ export const guide: Record<
     latin: 'Ursus arctos',
     place: 'La radura ovest',
     note: 'Prima dell’inverno fa scorta di energia mangiando bacche, frutti e semi. In tana può passare mesi senza mangiare.',
+    food: 'Bacche e miele',
+    foodAction: 'Dai le bacche',
   },
   castoro: {
     name: 'Castoro',
@@ -84,6 +86,8 @@ export const guide: Record<
     latin: 'Castor fiber',
     place: 'La diga ovest',
     note: 'Quando sente un pericolo, batte la coda piatta sull’acqua. Lo schiocco avverte tutta la famiglia.',
+    food: 'Legnetto di betulla',
+    foodAction: 'Dai un legnetto',
   },
   scoiattolo: {
     name: 'Scoiattolo',
@@ -91,6 +95,8 @@ export const guide: Record<
     latin: 'Sciurus vulgaris',
     place: 'Il sottobosco est',
     note: 'Nasconde semi e nocciole in tanti piccoli depositi. I semi che dimentica possono diventare nuovi alberi.',
+    food: 'Ghianda croccante',
+    foodAction: 'Dai una ghianda',
   },
   ape: {
     name: 'Ape',
@@ -98,6 +104,8 @@ export const guide: Record<
     latin: 'Apis mellifera',
     place: 'L’apiario sul prato',
     note: 'Al ritorno all’alveare danza a forma di otto. Con la direzione e la durata dei movimenti indica alle compagne dove trovare i fiori.',
+    food: 'Fiore di nettare',
+    foodAction: 'Offri un fiore',
   },
   pesce: {
     name: 'Pesce',
@@ -105,6 +113,8 @@ export const guide: Record<
     latin: 'Carassius auratus',
     place: 'Il torrente',
     note: 'Lungo i fianchi ha una fila di piccoli sensori. Questa linea laterale gli permette di sentire le vibrazioni nell’acqua.',
+    food: 'Briciole dorate',
+    foodAction: 'Lancia le briciole',
   },
   rana: {
     name: 'Rana',
@@ -112,6 +122,8 @@ export const guide: Record<
     latin: 'Pelophylax sp.',
     place: 'Le ninfee',
     note: 'Gli occhi in alto sulla testa le permettono di osservare le rive restando quasi tutta nascosta sott’acqua.',
+    food: 'Spuntino di stagno',
+    foodAction: 'Offri lo spuntino',
   },
 }
 
@@ -123,6 +135,8 @@ export const extraGuide: Record<
     latin: string
     place: string
     note: string
+    food: string
+    foodAction: string
     angle: number
     size: number
     pitch: number
@@ -135,6 +149,8 @@ export const extraGuide: Record<
     latin: 'Lutra lutra',
     place: 'Grotta dei cristalli',
     note: 'Gioca a scivolare dalle rocce umide fino alla pozza sotto la cascata, nuotando agile a pelo d’acqua.',
+    food: 'Pesciolino fresco',
+    foodAction: 'Dai un pesciolino',
     angle: 0.35,
     size: 4.1,
     pitch: 0.22,
@@ -146,6 +162,8 @@ export const extraGuide: Record<
     latin: 'Oryctolagus cuniculus',
     place: 'Altopiano dei soffioni',
     note: 'Due coniglietti curiosi saltellano tra i soffioni bianchi e osservano la teleferica carica di carote.',
+    food: 'Carota croccante',
+    foodAction: 'Dai una carota',
     angle: 0.85,
     size: 3.4,
     pitch: 0.28,
@@ -157,6 +175,8 @@ export const extraGuide: Record<
     latin: 'Emys orbicularis',
     place: 'Laguna delle tartarughe',
     note: 'Si scalda al sole sulla sabbia chiara dell’isolotto mentre il traghetto di corteccia trasporta castagne.',
+    food: 'Fragolina matura',
+    foodAction: 'Dai una fragola',
     angle: 0.26,
     size: 3.5,
     pitch: 0.26,
@@ -168,6 +188,8 @@ export const extraGuide: Record<
     latin: 'Alcedo atthis',
     place: 'Ramo sulla laguna',
     note: 'Un lampo turchese e arancione: osserva immobile la superficie del fiume prima di tuffarsi come una freccia.',
+    food: 'Pesciolino d’argento',
+    foodAction: 'Dai un pesciolino',
     angle: -0.52,
     size: 3.1,
     pitch: 0.16,
@@ -179,6 +201,8 @@ export const extraGuide: Record<
     latin: 'Erinaceus europaeus',
     place: 'Terrazza dei girasoli',
     note: 'Pascola tranquillo tra lavanda e girasoli altissimi, fiutando petali e gocce dorate vicino alla coclea del miele.',
+    food: 'Mela rossa',
+    foodAction: 'Dai una mela',
     angle: -1.18,
     size: 3.3,
     pitch: 0.24,
@@ -190,6 +214,8 @@ export const extraGuide: Record<
     latin: 'Pulcino nero e pulcino biondo',
     place: 'Davanti alla baita',
     note: 'Leo sul prato e Bea sulla pietra del sentiero: fanno mini-saltelli, cinguettano al tocco e custodiscono l’ingresso della baita.',
+    food: 'Semini dorati',
+    foodAction: 'Dai i semini',
     angle: -0.35,
     size: 3.6,
     pitch: 0.16,

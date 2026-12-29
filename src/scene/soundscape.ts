@@ -269,4 +269,78 @@ export function playGravelStep(pan = 0) {
   src.stop(now + dur + 0.02)
 }
 
+export function playFeedSequence(isChicks = false, pan = 0) {
+  const c = getCtx()
+  if (!c) return
+
+  // Soft toss upward pop
+  const now = c.currentTime
+  const toss = c.createOscillator()
+  const tossG = c.createGain()
+  toss.type = 'sine'
+  toss.frequency.setValueAtTime(320, now)
+  toss.frequency.exponentialRampToValueAtTime(640, now + 0.085)
+  tossG.gain.setValueAtTime(0.0001, now)
+  tossG.gain.linearRampToValueAtTime(0.09, now + 0.012)
+  tossG.gain.exponentialRampToValueAtTime(0.0001, now + 0.095)
+  toss.connect(tossG)
+  connectOut(c, tossG, pan)
+  toss.start(now)
+  toss.stop(now + 0.11)
+
+  const munchPop = (delayMs: number, pitchScale: number) => {
+    window.setTimeout(() => {
+      const ctx2 = getCtx()
+      if (!ctx2) return
+      const t0 = ctx2.currentTime
+      const osc = ctx2.createOscillator()
+      const gain = ctx2.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(460 * pitchScale, t0)
+      osc.frequency.exponentialRampToValueAtTime(260 * pitchScale, t0 + 0.06)
+      gain.gain.setValueAtTime(0.0001, t0)
+      gain.gain.linearRampToValueAtTime(0.075, t0 + 0.009)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.068)
+      osc.connect(gain)
+      connectOut(ctx2, gain, pan)
+      osc.start(t0)
+      osc.stop(t0 + 0.08)
+
+      const len = Math.floor(ctx2.sampleRate * 0.045)
+      const buf = ctx2.createBuffer(1, len, ctx2.sampleRate)
+      const ch = buf.getChannelData(0)
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI)
+      const nsrc = ctx2.createBufferSource()
+      nsrc.buffer = buf
+      const flt = ctx2.createBiquadFilter()
+      flt.type = 'bandpass'
+      flt.Q.value = 1.4
+      flt.frequency.setValueAtTime(1600 * pitchScale, t0)
+      const ng = ctx2.createGain()
+      ng.gain.setValueAtTime(0.045, t0)
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045)
+      nsrc.connect(flt)
+      flt.connect(ng)
+      connectOut(ctx2, ng, pan)
+      nsrc.start(t0)
+      nsrc.stop(t0 + 0.05)
+    }, delayMs)
+  }
+
+  munchPop(520, 1.0)
+  munchPop(820, 1.08)
+  munchPop(1120, 0.96)
+
+  window.setTimeout(() => {
+    if (isChicks) {
+      playChickChirp(true, pan + 0.12)
+      window.setTimeout(() => playChickChirp(false, pan - 0.12), 140)
+    } else {
+      playBellChime(4, pan)
+      window.setTimeout(() => playBellChime(6, pan), 110)
+    }
+  }, 1680)
+}
+
+
 

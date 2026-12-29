@@ -31,9 +31,15 @@ async function verify(webgl) {
     // Confirm Diario is removed
     assert.equal(await p.getByRole('button', { name: /diario/i }).count(), 0)
 
-    // Core species tap works
+    // Core species tap works + feeding button appears and switches state
     await p.locator('.spot').first().tap()
     await p.getByText('Orso bruno').waitFor()
+    await p.locator('.feed-btn').waitFor()
+    await p.locator('.feed-btn').tap()
+    assert.equal(
+      (await p.locator('.feed-btn span').textContent())?.trim(),
+      'Gnam! Gli piace!',
+    )
     await p.locator('.close').tap()
 
     // Audio toggle works
@@ -50,16 +56,28 @@ async function verify(webgl) {
     await p.getByRole('button', { name: 'Categoria successiva' }).tap()
     assert.equal(await p.locator('.dock-title strong').textContent(), 'Zone')
     assert.equal(await p.locator('.dock-items button').count(), 8)
+    await p.locator('.dock-items button').filter({ hasText: 'Baita' }).tap()
+    await p.locator('.details h2').waitFor()
+    assert.equal(await p.locator('.feed-btn').count(), 0)
+    await p.locator('.close').tap()
+    await p.locator('.dock-pill').tap()
+    await p.locator('.dock-panel').waitFor()
 
     await p.getByRole('button', { name: 'Categoria successiva' }).tap()
     assert.equal(await p.locator('.dock-title strong').textContent(), 'Habitat')
     assert.equal(await p.locator('.dock-items button').count(), 6)
 
-    // Cycle back to Animali & open Leo & Bea
+    // Cycle back to Animali & open Leo & Bea + assert feeding button
     await p.getByRole('button', { name: 'Categoria successiva' }).tap()
     assert.equal(await p.locator('.dock-title strong').textContent(), 'Animali')
     await p.locator('.dock-items button').filter({ hasText: 'Leo & Bea' }).tap()
     assert.equal(await p.locator('.details h2').textContent(), 'Leo e Bea')
+    await p.locator('.feed-btn').waitFor()
+    await p.locator('.feed-btn').tap()
+    assert.equal(
+      (await p.locator('.feed-btn span').textContent())?.trim(),
+      'Gnam! Gli piace!',
+    )
     await p.keyboard.press('Escape')
 
     // Sentiero oval gravel trail stepping (WebGL mode)
