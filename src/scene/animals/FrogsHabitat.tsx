@@ -36,9 +36,9 @@ function LilyPad({
         <cylinderGeometry args={[0.56, 0.56, 0.055, 11, 1, false, 0.35, Math.PI * 2 - 0.55]} />
         <meshStandardMaterial color="#4ca155" flatShading roughness={0.78} />
       </mesh>
-      {/* Cute Pink Lotus Blossom */}
+      {/* Cute Pink Lotus Blossom on Outer Rim */}
       {withLotus && (
-        <group position={[0.16, 0.06, -0.14]}>
+        <group position={[0.35, 0.06, -0.22]}>
           {[0, 1, 2, 3, 4, 5].map((i) => {
             const ang = (i / 6) * Math.PI * 2;
             return (

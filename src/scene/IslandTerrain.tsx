@@ -413,7 +413,7 @@ export function IslandTerrain({ waterColor }: IslandTerrainProps) {
       </group>
 
       {/* Charming Arched Wooden Footbridge over the Stream/Pond */}
-      <group position={[-0.55, 0.14, 2.45]} rotation={[0, -0.35, 0]}>
+      <group position={[0.12, 0.14, 2.55]} rotation={[0, -0.45, 0]}>
         {/* Wooden Planks forming a gentle arch */}
         {[-1.15, -0.76, -0.38, 0, 0.38, 0.76, 1.15].map((x, idx) => {
           const archY = Math.cos((x / 1.35) * (Math.PI / 2)) * 0.42;

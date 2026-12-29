@@ -186,7 +186,7 @@ export function BearsHabitat({ greetTick, onSelect }: HabitatProps) {
 
   return (
     <group
-      position={[-4.25, 0.82, -3.85]}
+      position={[-2.45, 0.56, -4.45]}
       onClick={handleClick}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer';
@@ -195,10 +195,16 @@ export function BearsHabitat({ greetTick, onSelect }: HabitatProps) {
         document.body.style.cursor = 'auto';
       }}
     >
+      {/* Solid mossy clearing mound beneath the bears */}
+      <mesh position={[0.45, -0.1, 0.2]} scale={[1.85, 0.34, 1.45]} receiveShadow>
+        <dodecahedronGeometry args={[0.92, 0]} />
+        <meshStandardMaterial color="#5ea152" flatShading roughness={0.9} />
+      </mesh>
+
       {/* Mama Bear */}
       <CuteBear
-        position={[0.15, 0.12, 0.05]}
-        rotation={[0, 0.72, 0]}
+        position={[0.05, 0.04, 0.0]}
+        rotation={[0, 0.52, 0]}
         scale={1.08}
         furColor="#7d4f32"
         snoutColor="#dab38b"
@@ -207,8 +213,8 @@ export function BearsHabitat({ greetTick, onSelect }: HabitatProps) {
 
       {/* Adorable Bear Cub */}
       <CuteBear
-        position={[1.15, 0.02, 0.62]}
-        rotation={[0, 0.32, 0]}
+        position={[1.15, 0.02, 0.52]}
+        rotation={[0, 0.18, 0]}
         scale={0.62}
         furColor="#94603e"
         snoutColor="#e5c39c"
@@ -218,8 +224,8 @@ export function BearsHabitat({ greetTick, onSelect }: HabitatProps) {
 
       {/* Wild Berry Bushes next to the Bears */}
       {[
-        [-0.95, 0.2, 0.85, 0.78],
-        [1.55, -0.05, -0.35, 0.65],
+        [-1.08, 0.02, 0.55, 0.72],
+        [1.75, 0.0, -0.35, 0.65],
       ].map(([x, y, z, s], idx) => (
         <group key={idx} position={[x, y, z]} scale={s}>
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
@@ -246,8 +252,8 @@ export function BearsHabitat({ greetTick, onSelect }: HabitatProps) {
         </group>
       ))}
 
-      {/* Cute Honey Pot prop tucked by a mossy rock! */}
-      <group position={[-0.45, 0.14, 0.88]} rotation={[0, 0.3, 0.08]}>
+      {/* Cute Honey Pot prop cleanly placed in front of Mama Bear */}
+      <group position={[0.56, 0.05, 0.96]} rotation={[0, 0.3, 0.05]}>
         <mesh position={[0, 0.18, 0]} castShadow>
           <cylinderGeometry args={[0.17, 0.2, 0.34, 7]} />
           <meshStandardMaterial color="#d98c3a" flatShading roughness={0.7} />

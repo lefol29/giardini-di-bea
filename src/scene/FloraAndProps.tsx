@@ -221,6 +221,8 @@ export function FloraAndProps({ fireflies }: FloraAndPropsProps) {
         [3.1, 0.35, -6.1, 0.64, '#5fa34f'],
         [6.8, 0.24, 5.4, 0.62, '#539448'],
         [4.2, 0.18, 6.2, 0.56, '#65ab55'],
+        [-2.4, 0.14, 7.1, 0.62, '#599d4b'],
+        [1.9, 0.14, 7.4, 0.58, '#62a851'],
       ].map(([x, y, z, s, c], idx) => (
         <group key={idx} position={[x as number, y as number, z as number]} scale={s as number}>
           <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
