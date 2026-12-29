@@ -167,6 +167,173 @@ function acorn(b: Batch, x: number, y: number, z: number, s = 1, tilt: XYZ = [0.
   b.ball('#61311f', [x, y + 0.26 * s, z], [0.195 * s, 0.11 * s, 0.195 * s], tilt, 1)
   b.stick('#462317', [x, y + 0.31 * s, z], [x + 0.05 * s, y + 0.44 * s, z], 0.032 * s, 0.025 * s, 5)
 }
+export const westBrookPoints: [number, number][] = [
+  [-12.2, -2.0],
+  [-10.0, -1.4],
+  [-8.2, -0.9],
+  [-6.5, -0.6],
+  [-4.8, -0.4],
+  [-2.5, -0.3],
+]
+export const eastBrookPoints: [number, number][] = [
+  [8.4, -8.8],
+  [7.2, -6.8],
+  [5.9, -4.9],
+  [4.8, -3.2],
+  [3.9, -2.1],
+  [2.0, -1.8],
+]
+function distToPolyline(x: number, z: number, pts: [number, number][]) {
+  let d = 999
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i],
+      [bx, bz] = pts[i + 1]
+    const abx = bx - ax,
+      abz = bz - az
+    const t = clamp(((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz), 0, 1)
+    d = min(d, Math.hypot(x - (ax + t * abx), z - (az + t * abz)))
+  }
+  return d
+}
+function fruitTree(
+  b: Batch,
+  x: number,
+  z: number,
+  h: number,
+  canopyColor: string,
+  fruitColor: string,
+  fruitCount = 12,
+) {
+  const y = ground(x, z) - 0.14
+  const p: XYZ = [x, y + h * 0.43, z]
+  b.stick('#714331', [x, y - 0.45, z], p, h * 0.098, h * 0.062)
+  const clusters: { q: XYZ; r: number }[] = []
+  for (let i = 0; i < 7; i++) {
+    const a = (pi * 2 * i) / 7
+    const f = i === 0 ? 0 : rnd(0.21, 0.31)
+    const q: XYZ = [x + sin(a) * f * h, y + h * (i === 0 ? 1 : rnd(0.57, 0.88)), z + cos(a) * f * h]
+    b.stick('#7c4728', [x, y + h * rnd(0.26, 0.46), z], q, h * 0.05, h * 0.022)
+    const r = h * rnd(0.21, 0.3)
+    b.ball(
+      color(canopyColor, rnd(0.72, 1.28)),
+      q,
+      [r, r * rnd(0.88, 1.22), r],
+      [rnd(), rnd(), rnd()],
+      1,
+      0.38,
+    )
+    clusters.push({ q, r })
+  }
+  // Bright hanging fruits around outer canopy
+  for (let i = 0; i < fruitCount; i++) {
+    const c = clusters[i % clusters.length]
+    const ang = rnd(0, pi * 2)
+    const elev = rnd(-0.35, 0.52)
+    const rr = c.r * 0.96
+    const fx = c.q[0] + cos(ang) * cos(elev) * rr
+    const fy = c.q[1] + sin(elev) * rr
+    const fz = c.q[2] + sin(ang) * cos(elev) * rr
+    const fr = rnd(0.11, 0.145)
+    b.ball(fruitColor, [fx, fy, fz], [fr, fr * 1.05, fr], undefined, 1)
+    b.stick('#4a2d18', [fx, fy + fr * 0.8, fz], [fx + 0.02, fy + fr * 1.35, fz], 0.018, 0.012, 4)
+  }
+  // Fallen ripe fruits nestled on the grass around the trunk
+  for (let i = 0; i < 4; i++) {
+    const ang = (i * pi * 2) / 4 + rnd(-0.3, 0.3)
+    const dist = rnd(0.75, 1.45)
+    const fx = x + cos(ang) * dist
+    const fz = z + sin(ang) * dist
+    const fy = ground(fx, fz) + 0.06
+    const fr = rnd(0.1, 0.13)
+    b.ball(fruitColor, [fx, fy, fz], [fr, fr * 0.92, fr], [rnd(-0.3, 0.3), rnd(), rnd(-0.3, 0.3)], 1)
+  }
+}
+function berryBush(b: Batch, x: number, z: number, s: number, berryColor: string) {
+  const y = ground(x, z)
+  bush(b, x, y, z, s, '#3f8439')
+  for (let j = 0; j < 9; j++) {
+    const a = j * 0.88 + x * 0.7
+    b.ball(
+      berryColor,
+      [x + cos(a) * s * 0.68, y + s * (0.36 + (j % 3) * 0.25), z + sin(a) * s * 0.68],
+      [0.095, 0.095, 0.095],
+      undefined,
+      1,
+    )
+  }
+}
+function strawberryPatch(b: Batch, x: number, z: number) {
+  const y = ground(x, z)
+  for (let i = 0; i < 4; i++) {
+    const ox = x + rnd(-0.55, 0.55)
+    const oz = z + rnd(-0.55, 0.55)
+    const oy = ground(ox, oz)
+    // Leaf rosette
+    for (let k = 0; k < 3; k++) {
+      const ang = (k * pi * 2) / 3 + rnd(-0.2, 0.2)
+      b.tri(
+        [ox, oy + 0.05, oz],
+        [ox + cos(ang) * 0.26, oy + 0.14, oz + sin(ang) * 0.26],
+        [ox + cos(ang + 0.6) * 0.22, oy + 0.08, oz + sin(ang + 0.6) * 0.22],
+        '#3d8a35',
+        '#5fb03e',
+        '#4c9c38',
+      )
+    }
+    // Cute red conical strawberry
+    const sx = ox + rnd(-0.14, 0.14)
+    const sz = oz + rnd(-0.14, 0.14)
+    b.tube('#ea3346', [sx, oy + 0.09, sz], 0.085, 0.02, 0.16, 6, [rnd(-0.3, 0.3), rnd(), rnd(-0.3, 0.3)])
+    b.ball('#429636', [sx, oy + 0.16, sz], [0.068, 0.03, 0.068], undefined, 0)
+    // Tiny white blossom
+    if (i % 2 === 0) {
+      b.ball('#fffaf0', [ox - 0.12, oy + 0.17, oz + 0.1], [0.055, 0.035, 0.055], undefined, 0)
+      b.ball('#ffbe2e', [ox - 0.12, oy + 0.19, oz + 0.1], [0.025, 0.025, 0.025], undefined, 0)
+    }
+  }
+}
+function fruitBasket(b: Batch, x: number, z: number) {
+  const y = ground(x, z)
+  b.tube('#b87d44', [x, y + 0.22, z], 0.44, 0.34, 0.44, 10)
+  b.tube('#d9a05d', [x, y + 0.43, z], 0.47, 0.45, 0.08, 10)
+  b.tube('#8c5a2c', [x, y + 0.22, z], 0.41, 0.38, 0.05, 10)
+  // Overflowing mixed apples, oranges, and pears
+  const fruits: [number, number, number, string, number][] = [
+    [-0.18, 0.49, 0.08, '#e83b3b', 0.14],
+    [0.14, 0.48, 0.14, '#ff8c1a', 0.13],
+    [0.02, 0.52, -0.15, '#e6d435', 0.135],
+    [-0.08, 0.58, -0.02, '#e83b3b', 0.125],
+    [0.19, 0.5, -0.09, '#ff8c1a', 0.12],
+    [-0.18, 0.48, -0.16, '#e6d435', 0.12],
+  ]
+  for (const [dx, dy, dz, col, r] of fruits) {
+    b.ball(col, [x + dx, y + dy, z + dz], [r, r * 1.05, r], undefined, 1)
+  }
+}
+function brookBankStones(b: Batch, pts: [number, number][]) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i],
+      [bx, bz] = pts[i + 1]
+    const steps = 6
+    const dx = bx - ax,
+      dz = bz - az
+    const len = Math.hypot(dx, dz) || 1
+    const nx = -dz / len,
+      nz = dx / len
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps
+      const cx = ax + dx * t
+      const cz = az + dz * t
+      for (const side of sides) {
+        const off = rnd(0.56, 0.88)
+        const sx = cx + nx * side * off
+        const sz = cz + nz * side * off
+        const sy = ground(sx, sz)
+        rock(b, sx, sy + 0.02, sz, rnd(0.14, 0.28), rnd(0.1, 0.22), rnd() < 0.28)
+      }
+    }
+  }
+}
 function terrain(b: Batch) {
   for (const s of sides) {
     let prev: XYZ[] = []
@@ -321,14 +488,19 @@ function woods(b: Batch) {
     for (let i = 0; i < 125; i++) {
       const x = s * rnd(2.5, 31),
         z = rnd(-20, -1.2)
-      // Keep clean sightlines around habitats, bridge, waterfall, and cabin
+      // Keep clean sightlines around habitats, bridge, waterfall, cabin, brooks, and contraptions
       if (
         (abs(x - river(z)) < width(z) + 2.2 && z > -13) ||
         Math.hypot(x + 6.8, z + 3.8) < 3.6 ||
         Math.hypot(x - 5.4, z + 3.4) < 3.2 ||
         Math.hypot(x - 6.2, z - 1.2) < 3.4 ||
         Math.hypot(x - 6.8, z + 13.2) < 4.5 ||
-        Math.hypot(x - waterfallX, z + 11.5) < 4.2
+        Math.hypot(x - waterfallX, z + 11.5) < 4.2 ||
+        distToPolyline(x, z, westBrookPoints) < 1.6 ||
+        distToPolyline(x, z, eastBrookPoints) < 1.6 ||
+        Math.hypot(x + 7.2, z + 0.75) < 2.4 ||
+        Math.hypot(x - 4.3, z + 1.95) < 2.2 ||
+        Math.hypot(x - 3.9, z + 4.6) < 2.2
       )
         continue
       pine(b, x, ground(x, z) - 0.29, z, rnd(2.4, 7.2), z < -16.5)
@@ -357,6 +529,14 @@ function woods(b: Batch) {
     [10.8, 1.5, 5.4, '#62ab34'], // Grand hero oak framing right edge without hiding beehive or cabin
   ] as [number, number, number, string][])
     tree(b, x, z, h, c)
+
+  // Abundant fruit orchards around both valley clearings
+  fruitTree(b, -9.3, -2.8, 4.4, '#5ea834', '#e83b3b', 14) // West Apple Tree near bears & chute
+  fruitTree(b, -9.4, 3.6, 4.2, '#4fa13d', '#ff8c1a', 13) // West Orange Tree
+  fruitTree(b, 9.4, -1.6, 4.3, '#65b037', '#e83b3b', 13) // East Apple Tree
+  fruitTree(b, 11.6, 5.2, 4.1, '#74b838', '#e6d435', 12) // East Golden Pear Tree (clear of Ape camera)
+  fruitTree(b, 4.5, -9.8, 3.9, '#5aa636', '#f04638', 12) // Cabin Orchard Apple Tree
+
   // Low shrubbery framing the wide clearings and distant banks
   for (let i = 0; i < 560; i++) {
     const x = rnd(-22, 22),
@@ -368,6 +548,11 @@ function woods(b: Batch) {
       Math.hypot(x - 6.2, z - 1.2) < 2.8 ||
       Math.hypot(x - 5.4, z + 3.4) < 2.6 ||
       Math.hypot(x - 6.8, z + 13.2) < 3.6 ||
+      distToPolyline(x, z, westBrookPoints) < 1.25 ||
+      distToPolyline(x, z, eastBrookPoints) < 1.25 ||
+      Math.hypot(x + 7.2, z + 0.75) < 2.2 ||
+      Math.hypot(x - 4.3, z + 1.95) < 2.0 ||
+      Math.hypot(x - 3.9, z + 4.6) < 2.0 ||
       (z > -5.5 && abs(x) < 6.0 && z < 6.8)
     )
       continue
@@ -515,16 +700,16 @@ function props(b: Batch, _portrait: boolean) {
   // Cross logs locking the beaver dam
   b.stick('#7a4528', [-6.0, 0.55, 2.2], [-4.5, 0.25, 0.95], 0.16, 0.15, 7)
   b.stick('#683920', [-5.5, 0.44, 0.95], [-4.3, 0.2, 2.05], 0.15, 0.14, 7)
-  // Cozy domed woody beaver lodge on the west bank
-  const lodgeY = ground(-6.8, 0.7)
-  b.gem('#754328', [-6.8, lodgeY + 0.26, 0.7], [1.28, 0.92, 1.15], [0, 0.35, 0], 0.45)
-  b.gem('#5c341f', [-6.75, lodgeY + 0.85, 0.65], [0.76, 0.42, 0.68], [0.1, 0.8, 0], 0.35)
+  // Cozy domed woody beaver lodge on the west bank (clear of waterwheel sightline)
+  const lodgeY = ground(-7.8, 1.5)
+  b.gem('#754328', [-7.8, lodgeY + 0.26, 1.5], [1.28, 0.92, 1.15], [0, 0.35, 0], 0.45)
+  b.gem('#5c341f', [-7.75, lodgeY + 0.85, 1.45], [0.76, 0.42, 0.68], [0.1, 0.8, 0], 0.35)
   for (let i = 0; i < 6; i++) {
     const a = (i * pi) / 3 + 0.2
     b.stick(
       '#945834',
-      [-6.8 + cos(a) * 0.45, lodgeY + 0.55 + (i % 2) * 0.2, 0.7 + sin(a) * 0.45],
-      [-6.8 + cos(a) * 1.35, lodgeY + 0.15, 0.7 + sin(a) * 1.25],
+      [-7.8 + cos(a) * 0.45, lodgeY + 0.55 + (i % 2) * 0.2, 1.5 + sin(a) * 0.45],
+      [-7.8 + cos(a) * 1.35, lodgeY + 0.15, 1.5 + sin(a) * 1.25],
       0.06,
       0.045,
       6,
@@ -536,23 +721,40 @@ function props(b: Batch, _portrait: boolean) {
   b.tube('#ffca7b', [-6.3, chewedY + 0.6, 3.6], 0.04, 0.22, 0.22, 9)
 
   // === BEARS CLEARING (BERRY BUSHES & HONEY POT) ===
-  for (const [bx, bz, bs] of [
-    [-8.2, -3.4, 0.82],
-    [-5.4, -4.5, 0.72],
+  berryBush(b, -8.2, -3.4, 0.82, '#ec3a4c')
+  berryBush(b, -5.4, -4.5, 0.72, '#ec3a4c')
+  // Extra colorful wild berry bushes across both banks (red, blue, golden)
+  berryBush(b, -9.8, 0.8, 0.72, '#4a6cf7')
+  berryBush(b, -7.8, 5.1, 0.76, '#ffae24')
+  berryBush(b, -4.1, -6.2, 0.68, '#4a6cf7')
+  berryBush(b, 6.9, -0.4, 0.66, '#ec3a4c')
+  berryBush(b, 7.8, 2.9, 0.74, '#ffae24')
+  berryBush(b, 5.8, 5.2, 0.7, '#4a6cf7')
+
+  // Sunny woodland strawberry patches
+  for (const [sx, sz] of [
+    [-7.6, -2.1],
+    [-8.1, 2.5],
+    [-6.6, 4.4],
+    [-5.0, -5.4],
+    [-7.5, -5.2],
+    [4.6, 0.3],
+    [6.6, 3.6],
+    [5.2, 4.1],
+    [7.4, -0.9],
+    [4.9, -6.4],
   ]) {
-    const by = ground(bx, bz)
-    bush(b, bx, by, bz, bs, '#448a3b')
-    for (let j = 0; j < 7; j++) {
-      const a = j * 0.92 + bx
-      b.ball(
-        '#e83f4d',
-        [bx + cos(a) * bs * 0.62, by + bs * (0.45 + (j % 3) * 0.24), bz + sin(a) * bs * 0.62],
-        [0.095, 0.095, 0.095],
-        undefined,
-        1,
-      )
-    }
+    strawberryPatch(b, sx, sz)
   }
+
+  // Overflowing woven wooden fruit baskets
+  fruitBasket(b, -6.3, -1.6)
+  fruitBasket(b, 3.4, -7.8)
+
+  // Stone borders along both side brooks
+  brookBankStones(b, westBrookPoints)
+  brookBankStones(b, eastBrookPoints)
+
   // Cute golden honey pot tucked in the bears' clearing
   const potY = ground(-6.0, -2.5)
   b.tube('#d88732', [-6.0, potY + 0.24, -2.5], 0.27, 0.32, 0.48, 10)
@@ -575,22 +777,22 @@ function props(b: Batch, _portrait: boolean) {
     )
   }
   b.ball('#61291f', [7.24, 3.35, -3.54], [0.175, 0.182, 0.119], undefined, 1)
-  // Miniature painted wooden apiary hive box on the meadow
-  const apiY = ground(8.1, -2.3)
-  b.box('#e8c37c', [8.1, apiY + 0.42, -2.3], [0.84, 0.78, 0.74], [0, -0.45, 0])
-  b.box('#d8a65a', [8.1, apiY + 0.12, -2.3], [0.92, 0.18, 0.82], [0, -0.45, 0])
-  b.tube('#c95e3a', [8.1, apiY + 0.94, -2.3], 0.05, 0.68, 0.34, 4, [0, -0.45 + pi / 4, 0])
-  b.box('#4b2c19', [7.94, apiY + 0.35, -1.96], [0.34, 0.1, 0.08], [0, -0.45, 0])
+  // Miniature painted wooden apiary hive box cleanly clear of East Apple Tree
+  const apiY = ground(7.2, -2.2)
+  b.box('#e8c37c', [7.2, apiY + 0.42, -2.2], [0.84, 0.78, 0.74], [0, -0.45, 0])
+  b.box('#d8a65a', [7.2, apiY + 0.12, -2.2], [0.92, 0.18, 0.82], [0, -0.45, 0])
+  b.tube('#c95e3a', [7.2, apiY + 0.94, -2.2], 0.05, 0.68, 0.34, 4, [0, -0.45 + pi / 4, 0])
+  b.box('#4b2c19', [7.04, apiY + 0.35, -1.86], [0.34, 0.1, 0.08], [0, -0.45, 0])
 
   // === MUSHROOM CLUSTERS ===
   for (const [u, v] of [
     [5.4, 3.85],
     [-8.6, 1.4],
     [9.4, -0.6],
-    [-4.8, -2.2],
+    [-4.3, -4.1],
     [7.4, 5.4],
     [-6.9, 5.3],
-    [4.4, -2.1],
+    [5.6, -0.6],
   ]) {
     for (let i = 0; i < 3; i++) {
       const x = u + i * 0.28,

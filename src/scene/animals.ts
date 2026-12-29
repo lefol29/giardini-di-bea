@@ -223,9 +223,12 @@ function bee(b: Batch, h: Batch) {
   smile(h, 0, -0.082, 0.76, 0.101, 0.05)
 }
 function fish(b: Batch, h: Batch, t: Batch, variant = 0) {
-  const fin = variant === 1 ? '#ff6633' : variant === 2 ? '#ffca4b' : '#ef4822'
-  const bodyColor = variant === 1 ? '#ffb024' : variant === 2 ? '#f04c34' : '#ff7822'
-  const headColor = variant === 1 ? '#ffba33' : variant === 2 ? '#f55d42' : '#ff831d'
+  const fin =
+    variant === 1 ? '#ff6633' : variant === 2 ? '#ffca4b' : variant === 3 ? '#ffd159' : '#ef4822'
+  const bodyColor =
+    variant === 1 ? '#ffb024' : variant === 2 ? '#f04c34' : variant === 3 ? '#3bb5c4' : '#ff7822'
+  const headColor =
+    variant === 1 ? '#ffba33' : variant === 2 ? '#f55d42' : variant === 3 ? '#4dc4d1' : '#ff831d'
   b.ball(bodyColor, [0, 0, -0.08], [0.416, 0.47, 0.833], undefined, 3)
   b.ball('#ffedbf', [0, -0.184, -0.038], [0.372, 0.328, 0.724], undefined, 2)
   b.ball(fin, [0, 0.383, -0.21], [0.086, 0.266, 0.32], [-0.42, 0, 0], 1)

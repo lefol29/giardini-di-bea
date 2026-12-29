@@ -67,13 +67,15 @@ function Scene({
       pitch = portrait ? 0.365 + (size.height < 730 ? 0.015 : 0) : 0.275,
       dx = 0,
       dy = 0
+    const t = reduced.matches ? 0 : clock.elapsedTime
+    w.update(t, selected, size.height * gl.getPixelRatio(), dt)
     if (a) {
-      yaw = ctl.x * 0.85 + a.angle * (a.id === 'ape' ? 0 : a.id === 'pesce' ? 0.22 : 0.58)
+      yaw = ctl.x * 0.85 + a.angle * (a.id === 'pesce' ? 0.22 : 0.58)
       pitch = clamp((a.id === 'rana' || a.id === 'pesce' ? 0.27 : 0.14) + ctl.y * 0.25, 0.04, 0.55)
       const d =
         (focusSize[a.id] / (2 * Math.tan((fov * Math.PI) / 360))) *
         (narrow ? Math.max(1.13, 0.815 / ratio) : 1.06)
-      goal.copy(a.home)
+      goal.set(a.root.position.x, a.baseY, a.root.position.z)
       goal.x += sin(yaw) * d
       goal.y += a.center + d * Math.tan(pitch)
       goal.z += cos(yaw) * d
@@ -108,8 +110,6 @@ function Scene({
       size.height,
     )
     cam.updateMatrixWorld()
-    const t = reduced.matches ? 0 : clock.elapsedTime
-    w.update(t, selected, size.height * gl.getPixelRatio())
     for (const a of w.actors) {
       const el = markers.current[a.id]
       if (!el) {
@@ -136,7 +136,7 @@ function Scene({
         (1 - projected.y) * size.height * 0.5 +
         'px)'
     }
-    cache.paint(gl, cam, scene, a ? cam.position.distanceTo(a.home) : 0)
+    cache.paint(gl, cam, scene, a ? cam.position.distanceTo(a.root.position) : 0)
     if (m.init) {
       m.init = false
       requestAnimationFrame(() => {

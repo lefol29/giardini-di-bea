@@ -15,10 +15,10 @@ function canRender() {
 export const supports3D = canRender()
 const coords: Record<Species, [number, number, number, number]> = {
   orso: [0.317, 0.398, 0.166, 0.439],
-  castoro: [0.353, 0.58, 0.248, 0.544],
+  castoro: [0.353, 0.577, 0.248, 0.544],
   scoiattolo: [0.699, 0.461, 0.847, 0.484],
-  ape: [0.651, 0.36, 0.77, 0.421],
-  pesce: [0.481, 0.56, 0.467, 0.533],
+  ape: [0.648, 0.365, 0.77, 0.424],
+  pesce: [0.481, 0.565, 0.467, 0.535],
   rana: [0.618, 0.606, 0.699, 0.561],
 }
 const measure = () => [window.innerWidth, window.innerHeight]

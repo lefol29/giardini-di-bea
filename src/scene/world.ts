@@ -2,8 +2,9 @@ import * as T from 'three'
 import { applyLight } from './exposure'
 import { animal } from './animals'
 import { species, type Species } from '../guide'
-import { ground, landscape } from './landscape'
+import { ground, landscape, river, width } from './landscape'
 import { alpine, stream, pollen } from './atmosphere'
+import { createContraptions } from './contraptions'
 import { Batch, lights, type XYZ, pi, sin, cos, clamp } from './model'
 
 function shadowTexture() {
@@ -19,11 +20,49 @@ function shadowTexture() {
   return new T.CanvasTexture(canvas)
 }
 
+function lerpAngle(current: number, target: number, alpha: number) {
+  let diff = ((target - current + pi) % (pi * 2)) - pi
+  if (diff < -pi) diff += pi * 2
+  return current + diff * alpha
+}
+
+function sampleCircuit(
+  stops: [number, number, number][],
+  progress: number,
+  restFrac = 0.45,
+  hopHeight = 0.45,
+) {
+  const n = stops.length
+  const total = ((progress % 1) + 1) % 1
+  const scaled = total * n
+  const idx = Math.floor(scaled) % n
+  const nextIdx = (idx + 1) % n
+  const local = scaled - Math.floor(scaled)
+  const from = stops[idx]
+  const to = stops[nextIdx]
+  if (local < restFrac) {
+    return { x: from[0], baseY: from[1], arcY: 0, z: from[2], moving: false, dx: 0, dz: 0 }
+  }
+  const u = (local - restFrac) / (1 - restFrac)
+  const dx = to[0] - from[0]
+  const dz = to[2] - from[2]
+  return {
+    x: from[0] + dx * u,
+    baseY: from[1] + (to[1] - from[1]) * u,
+    arcY: sin(u * pi) * hopHeight,
+    z: from[2] + dz * u,
+    moving: true,
+    dx,
+    dz,
+  }
+}
+
 export function createWorld(portrait: boolean, baked: Uint8Array) {
   const group = new T.Group()
   const { sky, clouds, peaks, far, birds } = alpine()
   const [main, meadow] = landscape(portrait)
   const { water, falls, rings, foam, flecks, time } = stream()
+  const contraptions = createContraptions()
   applyLight([main, meadow], baked)
   const [sun, hemi, rim] = lights(20, 2048)
   group.add(
@@ -42,6 +81,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     ...rings,
     ...foam,
     flecks,
+    contraptions.group,
   )
   for (const item of [sky, clouds, peaks, far, main, meadow, falls]) item.layers.set(1)
   hemi.layers.enable(1)
@@ -67,7 +107,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     return shadow
   }
 
-  // Unified spacious habitat coordinates for both desktop and mobile portrait
+  // Unified spacious habitat coordinates (deterministic t = 0 home pose)
   const locations: Record<Species, [number, number, number, number, number, number]> = {
     orso: [-6.8, ground(-6.8, -3.8) - 0.05, -3.8, 1.32, 0.46, 1.42],
     castoro: [-4.4, -0.45, 2.75, 1.04, 0.56, 0.96],
@@ -88,11 +128,37 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       id === 'pesce' || id === 'castoro' ? 0.016 : id === 'ape' ? ground(x, z) + 0.13 : y + 0.084
     const shadow = addShadow(x, shadowY, z, s, id === 'ape' || id === 'pesce' ? 0.36 : 0.92)
     group.add(root)
-    return { id, i, ...parts, shadow, s, angle, center, home: new T.Vector3(x, y, z) }
+    return {
+      id,
+      i,
+      ...parts,
+      shadow,
+      s,
+      angle,
+      center,
+      home: new T.Vector3(x, y, z),
+      baseY: y,
+      wanderTime: 0,
+      heading: angle,
+    }
   })
 
+  // Squirrel hero 3-point clearing circuit
+  const squirrelStops: [number, number, number][] = [
+    [6.2, ground(6.2, 1.2) + 0.55, 1.2], // Hero stump
+    [5.3, ground(5.3, 2.0) - 0.04, 2.0], // Acorn meadow
+    [7.1, ground(7.1, 2.3) - 0.04, 2.3], // East orchard edge
+  ]
+
+  // Hero frog 3-pad lily circuit
+  const frogStops: [number, number, number][] = [
+    [3.3, 0.06, 4.4],
+    [3.0, 0.06, 2.9],
+    [4.4, 0.06, 3.4],
+  ]
+
   // === COMPANION ANIMAL FAMILIES ===
-  // 1. Bear cub beside Mama Bear
+  // 1. Bear cub trailing beside Mama Bear
   const cubParts = animal('orso', 1)
   const cubHome = new T.Vector3(-5.25, ground(-5.25, -3.05) - 0.04, -3.05)
   const cubScale = 0.76
@@ -100,10 +166,10 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   cubParts.root.position.copy(cubHome)
   cubParts.root.rotation.y = cubAngle
   cubParts.root.scale.setScalar(cubScale)
-  addShadow(cubHome.x, cubHome.y + 0.08, cubHome.z, cubScale, 0.88)
+  const cubShadow = addShadow(cubHome.x, cubHome.y + 0.08, cubHome.z, cubScale, 0.88)
   group.add(cubParts.root)
 
-  // 2. Second beaver swimming beside the dam
+  // 2. Second beaver swimming beside the dam & west brook mouth
   const beaver2Parts = animal('castoro', 1)
   const beaver2Home = new T.Vector3(-2.95, -0.46, 1.55)
   const beaver2Scale = 0.84
@@ -111,69 +177,88 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   beaver2Parts.root.position.copy(beaver2Home)
   beaver2Parts.root.rotation.y = beaver2Angle
   beaver2Parts.root.scale.setScalar(beaver2Scale)
-  addShadow(beaver2Home.x, 0.016, beaver2Home.z, beaver2Scale, 0.72)
+  const beaver2Shadow = addShadow(beaver2Home.x, 0.016, beaver2Home.z, beaver2Scale, 0.72)
   group.add(beaver2Parts.root)
 
-  // 3. Second squirrel perched on the fallen mossy log
+  // 3. Second squirrel scampering along the mossy fallen log to the strawberry patch
   const sq2Parts = animal('scoiattolo', 1)
   const sq2Home = new T.Vector3(4.35, ground(4.35, 2.88) + 0.34, 2.88)
+  const sq2Stops: [number, number, number][] = [
+    [4.35, ground(4.35, 2.88) + 0.34, 2.88],
+    [5.35, ground(5.35, 2.68) + 0.34, 2.68],
+    [4.6, ground(4.6, 3.7) - 0.04, 3.7],
+  ]
   const sq2Scale = 0.78
   const sq2Angle = -0.68
   sq2Parts.root.position.copy(sq2Home)
   sq2Parts.root.rotation.y = sq2Angle
   sq2Parts.root.scale.setScalar(sq2Scale)
-  addShadow(sq2Home.x, sq2Home.y + 0.04, sq2Home.z, sq2Scale * 0.8, 0.75)
+  const sq2Shadow = addShadow(sq2Home.x, sq2Home.y + 0.04, sq2Home.z, sq2Scale * 0.8, 0.75)
   group.add(sq2Parts.root)
 
-  // 4. Bee swarm (4 companion bees orbiting beehive and hero bee)
+  // 4. Bee swarm (4 companion bees orbiting beehive, apiary, east apple tree, and flowers)
   const swarmConfigs = [
-    { cx: 7.4, cy: 3.6, cz: -4.1, rx: 1.15, rz: 1.05, speed: 1.15, phase: 0.2, s: 0.68 },
-    { cx: 7.1, cy: 3.1, cz: -3.6, rx: 0.95, rz: 1.25, speed: -1.32, phase: 1.8, s: 0.62 },
-    { cx: 5.5, cy: 3.0, cz: -3.1, rx: 1.35, rz: 0.88, speed: 1.05, phase: 3.1, s: 0.74 },
-    { cx: 6.4, cy: 2.8, cz: -2.6, rx: 1.12, rz: 0.92, speed: 1.24, phase: 4.6, s: 0.65 },
+    { cx: 7.4, cy: 3.6, cz: -4.1, rx: 1.35, rz: 1.15, speed: 1.15, phase: 0.2, s: 0.68 },
+    { cx: 7.2, cy: 2.3, cz: -2.2, rx: 1.15, rz: 1.25, speed: -1.32, phase: 1.8, s: 0.62 },
+    { cx: 8.8, cy: 3.2, cz: -1.6, rx: 1.45, rz: 1.05, speed: 1.05, phase: 3.1, s: 0.74 },
+    { cx: 6.4, cy: 2.8, cz: -2.8, rx: 1.32, rz: 1.12, speed: 1.24, phase: 4.6, s: 0.65 },
   ]
   const swarmBees = swarmConfigs.map((cfg) => {
     const parts = animal('ape', 0)
     parts.root.scale.setScalar(cfg.s)
+    parts.root.position.set(
+      cfg.cx + sin(cfg.phase) * cfg.rx,
+      cfg.cy + sin(cfg.phase * 1.9) * 0.26,
+      cfg.cz + sin(cfg.phase * 0.72 + cfg.phase) * cfg.rz,
+    )
     group.add(parts.root)
     return { ...cfg, ...parts }
   })
 
-  // 5. Schooling koi & goldfish in open lagoon water
+  // 5. Schooling koi, goldfish & aqua-teal trout cruising along the river & lagoon
   const fishConfigs = [
-    { cx: -0.9, cz: 2.6, y: 0.41, rx: 1.25, rz: 1.05, speed: 0.56, phase: 0.4, s: 0.76, variant: 1 },
-    { cx: -1.4, cz: 4.5, y: 0.4, rx: 1.35, rz: 0.95, speed: -0.48, phase: 2.2, s: 0.72, variant: 2 },
-    { cx: -0.35, cz: 5.0, y: 0.42, rx: 1.08, rz: 0.88, speed: 0.62, phase: 4.0, s: 0.68, variant: 1 },
+    { cz: -1.6, rz: 2.6, offset: -0.25, rx: 0.9, y: 0.41, speed: 0.42, phase: 0.4, s: 0.76, variant: 1 },
+    { cz: 3.2, rz: 2.2, offset: -0.45, rx: 1.25, y: 0.4, speed: -0.38, phase: 2.2, s: 0.72, variant: 2 },
+    { cz: 4.8, rz: 2.3, offset: 0.35, rx: 1.15, y: 0.42, speed: 0.46, phase: 4.0, s: 0.68, variant: 1 },
+    { cz: 1.0, rz: 3.8, offset: 0.15, rx: 1.05, y: 0.41, speed: 0.34, phase: 5.1, s: 0.74, variant: 3 },
   ]
   const schoolFish = fishConfigs.map((cfg) => {
     const parts = animal('pesce', cfg.variant)
     parts.root.scale.setScalar(cfg.s)
-    const shadow = addShadow(cfg.cx, 0.016, cfg.cz, cfg.s, 0.3)
+    const initZ = cfg.cz + sin(cfg.phase) * cfg.rz
+    const initLim = Math.max(0.4, width(initZ) - 0.95)
+    const initX = river(initZ) + clamp(cfg.offset + cos(cfg.phase) * cfg.rx, -initLim, initLim)
+    parts.root.position.set(initX, cfg.y, initZ)
+    const shadow = addShadow(initX, 0.016, initZ, cfg.s, 0.3)
     group.add(parts.root)
     return { ...cfg, ...parts, shadow }
   })
 
-  // 6. Baby frog on lily pad + hopping frog leaping between two pads
+  // 6. Baby frog + hopping frog on distinct non-colliding lily pads
   const babyFrogParts = animal('rana', 1)
-  const babyFrogHome = new T.Vector3(2.1, 0.06, 5.4)
+  const babyStops: [number, number, number][] = [
+    [2.1, 0.06, 5.4],
+    [1.1, 0.06, 6.2],
+  ]
   const babyFrogScale = 0.56
   const babyFrogAngle = -0.22
-  babyFrogParts.root.position.copy(babyFrogHome)
+  babyFrogParts.root.position.set(...babyStops[0])
   babyFrogParts.root.rotation.y = babyFrogAngle
   babyFrogParts.root.scale.setScalar(babyFrogScale)
-  addShadow(babyFrogHome.x, 0.08, babyFrogHome.z, babyFrogScale, 0.72)
+  const babyFrogShadow = addShadow(babyStops[0][0], 0.08, babyStops[0][2], babyFrogScale, 0.72)
   group.add(babyFrogParts.root)
 
   const hopperParts = animal('rana', 1)
-  const hopFrom = new T.Vector3(4.4, 0.06, 3.4)
-  const hopTo = new T.Vector3(3.0, 0.06, 2.9)
+  const hopperStops: [number, number, number][] = [
+    [4.1, 0.06, 5.2],
+    [3.8, 0.06, 6.7],
+  ]
   const hopperScale = 0.7
-  hopperParts.root.position.copy(hopFrom)
+  hopperParts.root.position.set(...hopperStops[0])
   hopperParts.root.scale.setScalar(hopperScale)
-  const hopperShadow = addShadow(hopFrom.x, 0.08, hopFrom.z, hopperScale, 0.7)
+  const hopperShadow = addShadow(hopperStops[0][0], 0.08, hopperStops[0][2], hopperScale, 0.7)
   group.add(hopperParts.root)
 
-  const fish = actors.find((a) => a.id === 'pesce')!
   const spray = new Batch()
   for (let i = 0; i < 10; i++) {
     const a = pi * 0.2 * i
@@ -188,14 +273,16 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const drops = spray.mesh(false)
   group.add(drops)
 
-  function update(t: number, selected: Species | null, pixels: number) {
+  let lastBearWander = 0
+
+  function update(t: number, selected: Species | null, pixels: number, dt = 0.016) {
     dust.material.uniforms.time.value = t
     dust.material.uniforms.pixels.value = pixels
-    const fDrop = clamp(sin(t * 1.461), 0, 1)
-    drops.visible = fDrop > 0.04
-    drops.position.set(fish.home.x, 0.091, fish.home.z)
-    drops.scale.set(0.51 + 0.54 * fDrop, fDrop ** 2, 0.51 + 0.54 * fDrop)
     time.value = t
+    contraptions.update(t)
+
+    const stepDt = t === 0 ? 0 : clamp(dt, 0, 0.05)
+
     birds.position.x = 5 + sin(t * 0.079) * 18
     birds.position.y = 11.2 + sin(t * 0.55) * 0.48
     for (const [i, p] of foam.entries()) p.position.y = 0.12 * sin(i * 7.1 + t * 3.1)
@@ -207,53 +294,179 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     }
     flecks.position.z = 0.22 * sin(t * 0.65)
 
-    // Hero actors stay visible in both overview and close-up views
-    for (const { id, i, home, root, head, tail, wings, s, angle, shadow } of actors) {
+    // Hero actors wander smoothly (t === 0 stays pinned deterministically at home)
+    for (const actor of actors) {
+      const { id, i, home, root, head, tail, wings, s, angle, shadow } = actor
       const f = i + t * 1.63
       const focus = selected === id
       root.visible = shadow.visible = true
+
+      if (t === 0) {
+        actor.wanderTime = 0
+        actor.heading = angle
+        actor.baseY = home.y
+        root.position.copy(home)
+        root.rotation.set(0, angle, 0)
+      } else {
+        actor.wanderTime += stepDt * (focus ? 0.16 : 1.0)
+      }
+      const w = actor.wanderTime
+
       head.rotation.y = 0.108 * sin(f * 0.61) - (focus ? 0.18 : 0) * angle
       head.rotation.z = 0.055 * cos(f * 0.52)
       head.rotation.x = -0.072 + 0.062 * sin(f)
       root.scale.y = s * (1 + 0.018 * sin(f))
-      if (id === 'ape') {
-        root.position.y = home.y + sin(t * 3) * 0.126
-        root.position.x = home.x + 0.289 * sin(t * 1.32)
-        root.rotation.y = angle - 0.198 + 0.159 * cos(t * 1.3)
-        wings.forEach((w, j) => (w.rotation.z = (j ? 1 : -1) * 0.52 * sin(t * 34)))
+
+      if (id === 'orso') {
+        if (t > 0) {
+          const x = home.x + 1.45 * sin(w * 0.24)
+          const z = home.z + 0.72 * sin(w * 0.48)
+          const gy = ground(x, z) - 0.05
+          const vx = 1.45 * 0.24 * cos(w * 0.24)
+          const vz = 0.72 * 0.48 * cos(w * 0.48)
+          actor.baseY = gy
+          actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.5, 0, 1))
+          root.position.set(x, gy + Math.abs(sin(w * 2.8)) * 0.055, z)
+          root.rotation.y = actor.heading
+          root.rotation.z = sin(w * 2.8) * 0.045
+          shadow.position.set(x, gy + 0.084, z)
+        }
+        lastBearWander = w
+      } else if (id === 'castoro') {
+        if (t > 0) {
+          const x = home.x + 0.95 * (1 - cos(w * 0.34))
+          const z = home.z + 0.95 * sin(w * 0.34)
+          const vx = 0.95 * 0.34 * sin(w * 0.34)
+          const vz = 0.95 * 0.34 * cos(w * 0.34)
+          actor.baseY = home.y
+          actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.2, 0, 1))
+          root.position.set(x, home.y + 0.043 * sin(f), z)
+          root.rotation.y = actor.heading + 0.08 * cos(f * 0.62)
+          shadow.position.set(x, 0.016, z)
+        } else {
+          root.position.y = home.y + 0.043 * sin(f)
+          root.rotation.y = angle + 0.107 * cos(f * 0.62)
+        }
+        rings[0].position.set(root.position.x, 0.026, root.position.z)
+      } else if (id === 'scoiattolo') {
+        if (t > 0) {
+          const c = sampleCircuit(squirrelStops, w * 0.14, 0.45, 0.45)
+          actor.baseY = c.baseY
+          if (c.moving) {
+            actor.heading = lerpAngle(actor.heading, Math.atan2(c.dx, c.dz), clamp(stepDt * 8, 0, 1))
+          }
+          root.position.set(c.x, c.baseY + c.arcY, c.z)
+          root.rotation.y = actor.heading
+          shadow.position.set(c.x, c.baseY + 0.08, c.z)
+          shadow.scale.setScalar((1 - c.arcY * 0.5) * 2.1)
+        }
+        tail.rotation.z = 0.084 * sin(f * 1.4)
+      } else if (id === 'ape') {
+        if (t > 0) {
+          const x = home.x + 1.55 * sin(w * 0.42)
+          const z = home.z + 1.45 * sin(w * 0.28)
+          const y = home.y + 0.28 * sin(w * 0.84) + sin(t * 3) * 0.08
+          const vx = 1.55 * 0.42 * cos(w * 0.42)
+          const vz = 1.45 * 0.28 * cos(w * 0.28)
+          actor.baseY = home.y
+          actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 5, 0, 1))
+          root.position.set(x, y, z)
+          root.rotation.y = actor.heading
+          root.rotation.z = -vx * 0.24
+          shadow.position.set(x, ground(x, z) + 0.13, z)
+        } else {
+          root.position.y = home.y + sin(t * 3) * 0.126
+          root.position.x = home.x + 0.289 * sin(t * 1.32)
+          root.rotation.y = angle - 0.198 + 0.159 * cos(t * 1.3)
+        }
+        wings.forEach((wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.52 * sin(t * 34)))
       } else if (id === 'pesce') {
         const jump = Math.pow(clamp(sin(t * 1.461), 0, 1), 4)
+        if (t > 0) {
+          const rawZ = home.z + 1.15 * (1 - cos(w * 0.36))
+          const lim = Math.max(0.4, width(rawZ) - 0.9)
+          const rawX = home.x + 1.25 * sin(w * 0.36)
+          const x = river(rawZ) + clamp(rawX - river(rawZ), -lim, lim)
+          const vx = 1.25 * 0.36 * cos(w * 0.36)
+          const vz = 1.15 * 0.36 * sin(w * 0.36)
+          actor.baseY = home.y
+          actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.5, 0, 1))
+          root.position.set(x, home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump, rawZ)
+          root.rotation.y = actor.heading
+          shadow.position.set(x, 0.016, rawZ)
+        } else {
+          root.position.y = home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump
+        }
         root.rotation.x = -0.204 - jump * 0.418
-        root.position.y = home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump
         tail.rotation.y = sin(t * 4.8) * 0.173
-      } else if (id === 'castoro') {
-        root.position.y = home.y + 0.043 * sin(f)
-        root.rotation.y = angle + 0.107 * cos(f * 0.62)
-      } else if (id === 'scoiattolo') tail.rotation.z = 0.064 * sin(f)
+        rings[3].position.set(root.position.x, 0.026, root.position.z)
+        const fDrop = clamp(sin(t * 1.461), 0, 1)
+        drops.visible = fDrop > 0.04
+        drops.position.set(root.position.x, 0.091, root.position.z)
+        drops.scale.set(0.51 + 0.54 * fDrop, fDrop ** 2, 0.51 + 0.54 * fDrop)
+      } else if (id === 'rana') {
+        if (t > 0) {
+          const c = sampleCircuit(frogStops, w * 0.16, 0.6, 0.65)
+          actor.baseY = c.baseY
+          if (c.moving) {
+            actor.heading = lerpAngle(actor.heading, Math.atan2(c.dx, c.dz), clamp(stepDt * 9, 0, 1))
+          }
+          root.position.set(c.x, c.baseY + c.arcY, c.z)
+          root.rotation.y = actor.heading
+          shadow.position.set(c.x, c.baseY + 0.02, c.z)
+          shadow.scale.setScalar((1 - c.arcY * 0.45) * 1.65)
+        }
+        rings[2].position.set(root.position.x, 0.026, root.position.z)
+      }
     }
 
-    // Companion animations
-    // Bear cub
+    // === COMPANION FAMILIES ===
+    // Bear cub trails beside Mama Bear with bouncy steps
     const fc = t * 2.1 + 1.4
+    if (t > 0) {
+      const cx = cubHome.x + 1.45 * sin(lastBearWander * 0.24)
+      const cz = cubHome.z + 0.72 * sin(lastBearWander * 0.48)
+      const cgy = ground(cx, cz) - 0.04
+      const cvx = 1.45 * 0.24 * cos(lastBearWander * 0.24)
+      const cvz = 0.72 * 0.48 * cos(lastBearWander * 0.48)
+      cubParts.root.position.set(cx, cgy + Math.abs(sin(lastBearWander * 3.8)) * 0.075, cz)
+      cubParts.root.rotation.y = Math.atan2(cvx, cvz)
+      cubParts.root.rotation.z = sin(lastBearWander * 3.8) * 0.06
+      cubShadow.position.set(cx, cgy + 0.08, cz)
+    }
     cubParts.root.scale.y = cubScale * (1 + 0.024 * sin(fc))
     cubParts.head.rotation.y = 0.16 * sin(fc * 0.72)
     cubParts.head.rotation.z = 0.08 * cos(fc * 0.55)
     cubParts.head.rotation.x = -0.05 + 0.08 * sin(fc)
 
-    // Swimming beaver
+    // Second beaver swimming a figure-8 beside the dam & west brook mouth
     const fb = t * 1.5 + 0.9
-    beaver2Parts.root.position.y = beaver2Home.y + 0.055 * sin(fb * 1.2)
-    beaver2Parts.root.position.x = beaver2Home.x + 0.18 * sin(t * 0.65)
-    beaver2Parts.root.rotation.y = beaver2Angle + 0.24 * cos(t * 0.65)
+    if (t > 0) {
+      const bx = beaver2Home.x + 0.82 * sin(t * 0.36)
+      const bz = beaver2Home.z + 0.72 * sin(t * 0.72)
+      const bvx = 0.82 * 0.36 * cos(t * 0.36)
+      const bvz = 0.72 * 0.72 * cos(t * 0.72)
+      beaver2Parts.root.position.set(bx, beaver2Home.y + 0.05 * sin(fb * 1.2), bz)
+      beaver2Parts.root.rotation.y = Math.atan2(bvx, bvz)
+      beaver2Shadow.position.set(bx, 0.016, bz)
+      rings[1].position.set(bx, 0.026, bz)
+    }
     beaver2Parts.head.rotation.y = 0.14 * sin(fb * 0.8)
 
-    // Second squirrel on fallen log
+    // Second squirrel scampering along mossy log & strawberry patch
     const fs = t * 2.0 + 2.3
-    sq2Parts.root.position.y = sq2Home.y + Math.abs(sin(fs * 0.75)) * 0.08
-    sq2Parts.tail.rotation.z = 0.14 * sin(fs * 2.1)
+    if (t > 0) {
+      const sc = sampleCircuit(sq2Stops, t * 0.16, 0.42, 0.38)
+      sq2Parts.root.position.set(sc.x, sc.baseY + sc.arcY, sc.z)
+      if (sc.moving) {
+        sq2Parts.root.rotation.y = Math.atan2(sc.dx, sc.dz)
+      }
+      sq2Shadow.position.set(sc.x, sc.baseY + 0.04, sc.z)
+    }
+    sq2Parts.tail.rotation.z = 0.16 * sin(fs * 2.1)
     sq2Parts.head.rotation.y = 0.18 * sin(fs * 0.9)
 
-    // Bee swarm orbiting beehive & meadow
+    // Bee swarm orbiting beehive, apiary, east apple tree, and meadow
     for (const [idx, b] of swarmBees.entries()) {
       const a = t * b.speed + b.phase
       const x = b.cx + sin(a) * b.rx
@@ -264,42 +477,44 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       const nz = b.cz + sin(na * 0.72 + b.phase) * b.rz
       b.root.position.set(x, y, z)
       b.root.rotation.y = Math.atan2(nx - x, nz - z)
-      b.wings.forEach((w, j) => (w.rotation.z = (j ? 1 : -1) * 0.56 * sin(t * 38 + idx * 1.7)))
+      b.wings.forEach((wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.56 * sin(t * 38 + idx * 1.7)))
     }
 
-    // Schooling koi & goldfish
+    // Schooling koi, goldfish & aqua-teal trout staying safely within riverbanks
     for (const sf of schoolFish) {
       const a = t * sf.speed + sf.phase
-      const x = sf.cx + cos(a) * sf.rx
       const z = sf.cz + sin(a) * sf.rz
-      const na = a + 0.06 * Math.sign(sf.speed)
-      const nx = sf.cx + cos(na) * sf.rx
+      const lim = Math.max(0.4, width(z) - 0.95)
+      const x = river(z) + clamp(sf.offset + cos(a) * sf.rx, -lim, lim)
+      const na = a + 0.05 * Math.sign(sf.speed)
       const nz = sf.cz + sin(na) * sf.rz
+      const nLim = Math.max(0.4, width(nz) - 0.95)
+      const nx = river(nz) + clamp(sf.offset + cos(na) * sf.rx, -nLim, nLim)
       sf.root.position.set(x, sf.y + sin(t * 2.4 + sf.phase) * 0.04, z)
       sf.root.rotation.y = Math.atan2(nx - x, nz - z)
       sf.tail.rotation.y = sin(t * 6.5 + sf.phase) * 0.22
       sf.shadow.position.set(x, 0.016, z)
     }
 
-    // Baby frog
+    // Baby frog hopping between its 2 lily pads
     const ff = t * 2.4 + 0.5
+    if (t > 0) {
+      const bc = sampleCircuit(babyStops, t * 0.19, 0.62, 0.52)
+      babyFrogParts.root.position.set(bc.x, bc.baseY + bc.arcY, bc.z)
+      if (bc.moving) babyFrogParts.root.rotation.y = Math.atan2(bc.dx, bc.dz)
+      babyFrogShadow.position.set(bc.x, bc.baseY + 0.02, bc.z)
+    }
     babyFrogParts.root.scale.y = babyFrogScale * (1 + 0.032 * sin(ff))
     babyFrogParts.head.rotation.y = 0.14 * sin(ff * 0.6)
 
-    // Hopping frog between two lily pads (65% rest, 35% parabolic hop)
-    const cycle = (t * 0.42) % 2
-    const forward = cycle < 1
-    const local = forward ? cycle : cycle - 1
-    const moveT = local < 0.65 ? 0 : (local - 0.65) / 0.35
-    const from = forward ? hopFrom : hopTo
-    const to = forward ? hopTo : hopFrom
-    const hx = from.x + (to.x - from.x) * moveT
-    const hz = from.z + (to.z - from.z) * moveT
-    const hy = from.y + sin(moveT * pi) * 0.68
-    hopperParts.root.position.set(hx, hy, hz)
-    hopperParts.root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z)
-    hopperShadow.position.set(hx, 0.08, hz)
-    hopperShadow.scale.setScalar((1 - sin(moveT * pi) * 0.35) * 1.4)
+    // Hopping frog between blooming outer lily pads
+    if (t > 0) {
+      const hc = sampleCircuit(hopperStops, t * 0.22, 0.6, 0.68)
+      hopperParts.root.position.set(hc.x, hc.baseY + hc.arcY, hc.z)
+      if (hc.moving) hopperParts.root.rotation.y = Math.atan2(hc.dx, hc.dz)
+      hopperShadow.position.set(hc.x, hc.baseY + 0.02, hc.z)
+      hopperShadow.scale.setScalar((1 - hc.arcY * 0.45) * 1.4)
+    }
   }
 
   return { group, update, actors, sun }
