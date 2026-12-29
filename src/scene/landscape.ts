@@ -1,4 +1,3 @@
-import * as T from 'three'
 import {
   Batch,
   type XYZ,
@@ -30,9 +29,10 @@ const pineColors = [
 const grassColors = ['#84c942', '#81c448', '#91c746', '#91cf43', '#7fc745']
 const stoneColors = ['#8c8c7c', '#a9a492', '#777d73', '#89867b', '#9c988b', '#696f65']
 const spot = (x: number, z: number, r: number) => Math.exp(-(x * x + z * z) / (r * r))
-export const river = (z: number) => 0.37 + 1.23 * sin(-(z + 2) * 0.433)
+// Keep identical to the river shader in atmosphere.ts
+export const river = (z: number) => 0.35 + 1.85 * sin(-(z + 2.0) * 0.32)
 export const width = (z: number) =>
-  1.54 + 2.67 / (1 + Math.exp(-(z - 1.6) * 0.94)) + 0.32 * cos(0.8 * z)
+  1.85 + 3.15 / (1 + Math.exp(-(z - 1.8) * 0.78)) + 0.38 * cos(0.65 * z)
 export const bank = (z: number, s: number) =>
   river(z) + s * width(z) + 0.21 * sin(z * 1.72 + s) + 0.1 * cos(z * 3.1)
 function elevation(d: number, x: number, z: number) {
@@ -40,13 +40,13 @@ function elevation(d: number, x: number, z: number) {
   return (
     0.34 +
     k *
-      (0.14 * sin(z * 1.5 + x) +
-        0.22 * cos(z * 0.53 + x * 1.4) +
-        0.12 * sin(z * 2.7 - x * 2) +
-        1.1 * spot(x - 6, z + 11, 5) +
-        0.72 * spot(x + 6, z + 4, 4) +
-        max(0, abs(x) - 6) * 0.209 +
-        max(0, -z - 10) * 0.24 +
+      (0.14 * sin(z * 1.15 + x * 0.85) +
+        0.22 * cos(z * 0.45 + x * 1.05) +
+        0.12 * sin(z * 2.1 - x * 1.6) +
+        1.15 * spot(x - 10, z + 12.5, 6.2) +
+        0.78 * spot(x + 8.5, z + 5.2, 5.2) +
+        max(0, abs(x) - 10.5) * 0.19 +
+        max(0, -z - 12.5) * 0.24 +
         0.19)
   )
 }
@@ -62,7 +62,7 @@ export function pine(
   far = false,
   c = pick(pineColors),
 ) {
-  if (!far && x < -6.25 && z > -11) h = min(h, 7.36 - y)
+  if (!far && x < -9.5 && z > -11) h = min(h, 8.2 - y)
   const r = h * rnd(0.185, 0.276)
   b.tube('#704329', [x, y + h * 0.234, z], h * 0.024, h * 0.048, h * 0.61, 6)
   const steps = far ? 2 : Math.floor(rnd(3, 5))
@@ -162,21 +162,26 @@ export function rock(
       0.35,
     )
 }
+function acorn(b: Batch, x: number, y: number, z: number, s = 1, tilt: XYZ = [0.2, 0.1, 0.3]) {
+  b.ball('#b05e24', [x, y + 0.14 * s, z], [0.16 * s, 0.2 * s, 0.16 * s], tilt, 1)
+  b.ball('#61311f', [x, y + 0.26 * s, z], [0.195 * s, 0.11 * s, 0.195 * s], tilt, 1)
+  b.stick('#462317', [x, y + 0.31 * s, z], [x + 0.05 * s, y + 0.44 * s, z], 0.032 * s, 0.025 * s, 5)
+}
 function terrain(b: Batch) {
   for (const s of sides) {
     let prev: XYZ[] = []
-    for (let i = 0; i <= 65; i++) {
-      const z = 11 - i * 0.5,
+    for (let i = 0; i <= 80; i++) {
+      const z = 16.5 - i * 0.5,
         x = bank(z, s)
       const row: XYZ[] = [
-        [x - s * 0.6, -0.65, z],
-        [x - s * 0.21, 0.04, z],
+        [x - s * 0.65, -0.65, z],
+        [x - s * 0.22, 0.04, z],
         [x - s * 0.12, 0.245, z],
         [x, 0.34, z],
       ]
-      for (let j = 1; j <= 27; j++) {
-        const d = j < 8 ? j * 0.48 : 3.36 + (j - 7) * 1.12
-        const u = x + s * (d + rnd(-0.19, 0.19)),
+      for (let j = 1; j <= 30; j++) {
+        const d = j < 8 ? j * 0.55 : 3.85 + (j - 7) * 1.25
+        const u = x + s * (d + rnd(-0.2, 0.2)),
           v = z + rnd(-0.17, 0.17)
         row.push([u, elevation(d, u, v), v])
       }
@@ -190,9 +195,9 @@ function terrain(b: Batch) {
             pick(grassColors),
             '#4a9a40',
             0.24 +
-              0.28 * sin(0.64 * p[0] + 0.73 * z) +
-              0.18 * cos(z * 1.4 - p[0] * 0.39) +
-              max(0, -z - 6) * 0.067,
+              0.28 * sin(0.58 * p[0] + 0.68 * z) +
+              0.18 * cos(z * 1.25 - p[0] * 0.35) +
+              max(0, -z - 8) * 0.055,
           )
           const c = j < 4 ? pick(['#b47145', '#ab734a', '#996542']) : turf
           b.tri(p, q, u, c)
@@ -200,54 +205,60 @@ function terrain(b: Batch) {
         }
       prev = row
       const r = rnd(0.16, 0.66)
-      if (rnd() < 0.53)
+      if (rnd() < 0.48)
         rock(b, x - s * rnd(0.12, 0.38), 0.045, z, r, r * rnd(0.51, 1.15), rnd() < 0.17)
-      if (rnd() < 0.53) bush(b, x + s * rnd(0.1, 0.42), 0.34, z, rnd(0.13, 0.41))
+      if (rnd() < 0.44) {
+        const bx = x + s * rnd(0.12, 0.46)
+        // Keep clearings around the beaver dam and frog lagoon readable
+        if (Math.hypot(bx + 4.4, z - 2.75) > 2.2 && Math.hypot(bx - 3.3, z - 4.4) > 2.0)
+          bush(b, bx, 0.34, z, rnd(0.14, 0.4))
+      }
     }
   }
-  for (let i = 0; i < 160; i++) {
-    const x = rnd(-20, 20),
-      z = rnd(-20, -8)
-    if (z > -12 && abs(x - river(z)) < 3) continue
-    rock(b, x, ground(x, z) - 0.37, z, rnd(0.46, 2))
+  for (let i = 0; i < 190; i++) {
+    const x = rnd(-28, 28),
+      z = rnd(-22, -9)
+    if (z > -13.5 && abs(x - river(z)) < 3.6) continue
+    rock(b, x, ground(x, z) - 0.38, z, rnd(0.48, 2.15))
   }
 }
 
 function bridge(b: Batch) {
-  const z = -6.1
-  const arch = (x: number) => 1.02 - 0.057 * (x - 1.5) ** 2
-  for (let i = -8; i <= 8; i++) {
-    const x = 1.5 + i * 0.319,
+  const z = -6.5
+  const bridgeX = 2.18
+  const arch = (x: number) => 1.06 - 0.048 * (x - bridgeX) ** 2
+  for (let i = -9; i <= 9; i++) {
+    const x = bridgeX + i * 0.32,
       y = arch(x)
     b.box(
       pick(['#c28344', '#d99451', '#dda361']),
       [x, y, z],
-      [0.307, 0.136, rnd(1.38, 1.52)],
-      [0, rnd(-0.034, 0.034), -0.114 * (x - 1.5)],
+      [0.308, 0.14, rnd(1.42, 1.56)],
+      [0, rnd(-0.032, 0.032), -0.096 * (x - bridgeX)],
     )
   }
   for (const s of sides) {
     let prev: XYZ | undefined
     for (let j = -2; j <= 2; j++) {
-      const x = 1.5 + j * 1.19,
+      const x = bridgeX + j * 1.32,
         y = arch(x),
-        v = z + s * 0.59
-      b.tube('#82482a', [x, y + 0.289, v], 0.096, 0.113, 0.98, 7)
-      b.tube('#efb36c', [x, y + 0.784, v], 0.096, 0.096, 0.018, 7)
-      b.tube('#daa157', [x, y + 0.591, v], 0.101, 0.101, 0.091, 7)
-      const q: XYZ = [x, y + 0.648, v]
+        v = z + s * 0.62
+      b.tube('#82482a', [x, y + 0.29, v], 0.096, 0.114, 1.02, 7)
+      b.tube('#efb36c', [x, y + 0.79, v], 0.098, 0.098, 0.02, 7)
+      b.tube('#daa157', [x, y + 0.6, v], 0.102, 0.102, 0.092, 7)
+      const q: XYZ = [x, y + 0.65, v]
       if (prev) {
         b.stick('#96522c', prev, q, 0.074)
-        b.stick('#74442d', [prev[0], prev[1] - 0.815, v], [x, y - 0.167, v], 0.119)
+        b.stick('#74442d', [prev[0], prev[1] - 0.82, v], [x, y - 0.17, v], 0.12)
       }
       prev = q
     }
   }
 }
 function cabin(b: Batch) {
-  const x = 6.99,
-    y = 1.93,
-    z = -12.49
+  const x = 6.8,
+    z = -13.2,
+    y = ground(x, z) - 0.1
   b.box('#9b4a2d', [x, y + 1, z], [3.62, 2.4, 3.8])
   for (let i = 0; i < 11; i++)
     b.box(i % 2 ? '#c6733c' : '#d28445', [x, y + 0.088 + i * 0.211, z], [3.74, 0.207, 3.93])
@@ -292,72 +303,86 @@ function cabin(b: Batch) {
   for (let i = 0; i < 4; i++)
     b.box('#8d563a', [x, y - i * 0.135, z + 2.28 + i * 0.27], [1.49, 0.25, 0.35])
 }
-export const waterfallX = -1.52
+export const waterfallX = 0.25
 function falls(b: Batch) {
   for (let j = 0; j < 2; j++)
     for (let i = -4; i <= 4; i++) {
-      const x = waterfallX + i * 1.24,
-        z = -13.99 - j * 1.66 + 0.53 * cos(i * 2)
-      const h = j === 0 ? (abs(i) < 2 ? 1.55 : rnd(1.89, 2.66)) : rnd(2.42, 3.04)
-      rock(b, x, 0, z, 1.87, h * 1.8, true)
+      const x = waterfallX + i * 1.32,
+        z = -14.2 - j * 1.7 + 0.54 * cos(i * 2)
+      const h = j === 0 ? (abs(i) < 2 ? 1.58 : rnd(1.92, 2.75)) : rnd(2.5, 3.2)
+      rock(b, x, 0, z, 1.98, h * 1.86, true)
     }
   for (const s of sides)
     for (let i = 0; i < 6; i++)
-      rock(b, waterfallX + s * rnd(1.34, 2.36), 0, -11 + rnd(-0.57, 0.79), rnd(0.5, 1.28))
+      rock(b, waterfallX + s * rnd(1.4, 2.5), 0, -11.6 + rnd(-0.6, 0.85), rnd(0.55, 1.35))
 }
 function woods(b: Batch) {
   for (const s of sides)
-    for (let i = 0; i < 103; i++) {
-      const x = s * rnd(2, 25),
-        z = rnd(-18, -1.7)
+    for (let i = 0; i < 125; i++) {
+      const x = s * rnd(2.5, 31),
+        z = rnd(-20, -1.2)
+      // Keep clean sightlines around habitats, bridge, waterfall, and cabin
       if (
-        (abs(x) < 7 && z > -8) ||
-        (abs(x) < 4 && z > -13) ||
-        (x > 3 && x < 9.3 && z < -6 && z > -14)
+        (abs(x - river(z)) < width(z) + 2.2 && z > -13) ||
+        Math.hypot(x + 6.8, z + 3.8) < 3.6 ||
+        Math.hypot(x - 5.4, z + 3.4) < 3.2 ||
+        Math.hypot(x - 6.2, z - 1.2) < 3.4 ||
+        Math.hypot(x - 6.8, z + 13.2) < 4.5 ||
+        Math.hypot(x - waterfallX, z + 11.5) < 4.2
       )
         continue
-      pine(b, x, ground(x, z) - 0.29, z, rnd(2.2, 6.8), z < -15)
+      pine(b, x, ground(x, z) - 0.29, z, rnd(2.4, 7.2), z < -16.5)
     }
   for (const [x, z, h] of [
-    [-7.26, -3.7, 6.05],
-    [-8.9, -1.83, 6.3],
-    [-4.23, -7.76, 4.57],
-    [-5.86, -9, 5.82],
-    [9.2, -4.2, 7.6],
-    [7.89, -4.29, 5.6],
-    [3.38, -11.63, 3.43],
-    [10.11, 0.58, 7.8],
-    [-10, 1.12, 5.63],
+    [-10.4, -4.6, 6.2],
+    [-12.2, -1.9, 6.4],
+    [-5.8, -8.8, 4.9],
+    [-8.6, -10.5, 6.1],
+    [12.8, -5.2, 7.4],
+    [11.2, -3.9, 5.8],
+    [6.1, -12.6, 3.8],
+    [13.4, 0.8, 7.8],
+    [-13.5, 1.8, 5.8],
   ]) {
     pine(b, x, ground(x, z) - 0.23, z, h)
   }
   for (const [x, z, h, c] of [
-    [-11, 1, 5, '#73ab28'],
-    [10.49, -1, 6.19, '#9cc532'],
-    [-4.8, -9, 3.9, '#c7c832'],
-    [9.68, -8.32, 4.09, '#f3a927'],
-    [-9, -5, 4.33, '#f3b12b'],
-    [3.98, -10.51, 2.46, '#7db938'],
-    [-8.75, 1.27, 4.11, '#87c432'],
+    [-14.2, 1.6, 5.4, '#73ab28'],
+    [13.2, -1.4, 6.3, '#9cc532'],
+    [-6.6, -9.8, 4.2, '#c7c832'],
+    [12.4, -8.6, 4.4, '#f3a927'],
+    [-11.8, -6.2, 4.5, '#f3b12b'],
+    [5.8, -11.2, 3.0, '#7db938'],
+    [-11.2, 2.2, 4.2, '#87c432'],
+    [10.8, 1.5, 5.4, '#62ab34'], // Grand hero oak framing right edge without hiding beehive or cabin
   ] as [number, number, number, string][])
     tree(b, x, z, h, c)
-  // Low shrubbery around the clearings and along the far bank.
-  for (let i = 0; i < 490; i++) {
-    const x = rnd(-17, 17),
-      z = rnd(-12, 10)
-    if (abs(x - river(z)) < width(z) + 0.62 || (z > -4.2 && abs(x) < 6.86 && z < 6.64)) continue
-    const s = rnd(0.32, 1.06)
+  // Low shrubbery framing the wide clearings and distant banks
+  for (let i = 0; i < 560; i++) {
+    const x = rnd(-22, 22),
+      z = rnd(-14, 12.5)
+    if (
+      abs(x - river(z)) < width(z) + 0.72 ||
+      Math.hypot(x + 6.8, z + 3.8) < 3.0 ||
+      Math.hypot(x + 4.4, z - 2.75) < 2.6 ||
+      Math.hypot(x - 6.2, z - 1.2) < 2.8 ||
+      Math.hypot(x - 5.4, z + 3.4) < 2.6 ||
+      Math.hypot(x - 6.8, z + 13.2) < 3.6 ||
+      (z > -5.5 && abs(x) < 6.0 && z < 6.8)
+    )
+      continue
+    const s = rnd(0.32, 1.08)
     if (rnd() < 0.84) bush(b, x, ground(x, z), z, s)
     else rock(b, x, ground(x, z), z, s)
   }
 }
 function detail(b: Batch) {
-  for (let i = 0; i < 3540; i++) {
-    const x = rnd(-13, 13),
-      z = rnd(-8, 9)
-    if (abs(x - river(z)) < width(z) + 0.071) continue
+  for (let i = 0; i < 4200; i++) {
+    const x = rnd(-18, 18),
+      z = rnd(-10, 11)
+    if (abs(x - river(z)) < width(z) + 0.08) continue
     const y = ground(x, z) - 0.085
-    const h = rnd(0.13, 0.4)
+    const h = rnd(0.13, 0.42)
     const leaf = pick(['#77b533', '#7da734', '#bcdc41', '#659735', '#9abd26', '#91c534', '#c9dd45'])
     for (let j = -1; j < 2; j++) {
       const w = h * 0.3,
@@ -375,10 +400,10 @@ function detail(b: Batch) {
       )
     }
   }
-  // Patch-grown wildflowers
-  for (let i = 0; i < 114; i++) {
-    const x = rnd(-12, 12),
-      z = rnd(-7, 8)
+  // Patch-grown wildflowers across the expanded valley meadows
+  for (let i = 0; i < 150; i++) {
+    const x = rnd(-16, 16),
+      z = rnd(-8, 10)
     const petal = pick([
       '#fff9e2',
       '#fffcec',
@@ -390,15 +415,20 @@ function detail(b: Batch) {
       '#c088ff',
     ])
     for (let j = 0; j < 5; j++) {
-      const u = x + rnd(-0.63, 0.63),
-        v = z + rnd(-0.63, 0.63)
-      if (abs(u - river(v)) < width(v) + 0.22) continue
+      const u = x + rnd(-0.68, 0.68),
+        v = z + rnd(-0.68, 0.68)
+      if (abs(u - river(v)) < width(v) + 0.24) continue
+      if (
+        (u + 6.8) ** 2 + (v + 3.8) ** 2 < 1.9 ||
+        (u + 5.25) ** 2 + (v + 3.05) ** 2 < 1.2 ||
+        (u - 6.2) ** 2 + (v - 1.2) ** 2 < 1.6
+      )
+        continue
       const y = ground(u, v) - 0.11,
-        r = rnd(0.063, 0.133),
-        p = y + rnd(0.22, 0.62)
-      if ((u + 2.93) ** 2 + (v + 1.62) ** 2 < 1.32) continue
+        r = rnd(0.065, 0.138),
+        p = y + rnd(0.22, 0.64)
       b.stick('#538323', [u, y, v], [u, p, v], 0.018, 0.012, 3)
-      if (v < -0.8) b.ball(petal, [u, p, v], [r, r * 0.73, r])
+      if (v < -1.0) b.ball(petal, [u, p, v], [r, r * 0.73, r])
       else {
         for (let l = 0; l < 5; l++) {
           const a = (l * 2 * pi) / 5
@@ -412,14 +442,16 @@ function detail(b: Batch) {
       }
     }
   }
+  // Abundant cattail reeds lining both riverbanks
   for (const s of sides)
-    for (let i = 0; i < 15; i++) {
-      const z = rnd(-7, 8),
-        x = bank(z, s) - s * rnd(0.03, 0.46)
+    for (let i = 0; i < 20; i++) {
+      const z = rnd(-8, 10),
+        x = bank(z, s) - s * rnd(0.04, 0.46)
+      if (Math.hypot(x + 4.6, z - 2.3) < 1.6 || Math.hypot(x - 3.3, z - 4.4) < 1.4) continue
       for (let j = 0; j < 4; j++) {
         const u = x + rnd(-0.2, 0.2),
           v = z + rnd(-0.19, 0.19),
-          h = rnd(0.48, 1.02)
+          h = rnd(0.48, 1.05)
         b.stick('#678529', [u, -0.08, v], [u, h, v], 0.033, 0.017, 4)
         b.stick('#9d471e', [u, h - 0.13, v], [u, h + 0.13, v], 0.06, 0.051, 6)
         const w = rnd(-0.41, 0.41)
@@ -433,9 +465,9 @@ function detail(b: Batch) {
         )
       }
     }
-  for (let i = 0; i < 100; i++) {
-    const z = rnd(-5, 9),
-      x = bank(z, pick(sides)) + rnd(-0.67, 0.67)
+  for (let i = 0; i < 120; i++) {
+    const z = rnd(-6.5, 11),
+      x = bank(z, pick(sides)) + rnd(-0.72, 0.72)
     if (ground(x, z) < 0.31) continue
     rock(b, x, 0.057, z, rnd(0.07, 0.24))
   }
@@ -457,22 +489,108 @@ function stump(b: Batch, x: number, y: number, z: number, r: number) {
   }
 }
 
-function props(b: Batch, portrait: boolean) {
-  if (portrait) stump(b, 3.015, 1.015, 0.15, 0.792)
-  else stump(b, 5.345, 1.156, 2.38, 0.828)
-  for (let i = 0; i < 3; i++) {
-    const p: XYZ = [-5.7, 0.52 + i * 0.136, 2.3 + i * 0.352],
-      q: XYZ = [-3.98, 0.34 + i * 0.182, 3.1 + i * 0.36]
-    b.stick('#814728', p, q, 0.193, 0.18, 8)
-    b.stick('#ffca7b', q, [q[0] + 0.013, q[1], q[2] + 0.01], 0.14, 0.14, 8)
+function props(b: Batch, _portrait: boolean) {
+  // === SQUIRRELS CLEARING ===
+  const stY = ground(6.2, 1.2) + 0.52
+  stump(b, 6.2, stY, 1.2, 0.84)
+  // Fallen mossy log for the second squirrel
+  const logStart: XYZ = [3.85, ground(3.85, 3.0) + 0.16, 3.0]
+  const logEnd: XYZ = [5.55, ground(5.55, 2.65) + 0.16, 2.65]
+  b.stick('#7d4929', logStart, logEnd, 0.34, 0.31, 9)
+  b.stick('#f0c276', logStart, [logStart[0] - 0.02, logStart[1], logStart[2] + 0.01], 0.26, 0.26, 9)
+  b.stick('#f0c276', logEnd, [logEnd[0] + 0.02, logEnd[1], logEnd[2] - 0.01], 0.24, 0.24, 9)
+  b.gem('#64ab3a', [4.55, (logStart[1] + logEnd[1]) * 0.5 + 0.28, 2.84], [0.42, 0.12, 0.24], [0, 0.15, 0], 0.35)
+  // Oversized acorn stash near the stump
+  acorn(b, 5.15, ground(5.15, 1.45) - 0.04, 1.45, 1.05, [0.3, 0.2, 0.5])
+  acorn(b, 5.55, ground(5.55, 1.85) - 0.04, 1.85, 0.92, [-0.2, 0.8, 0.3])
+  acorn(b, 7.05, ground(7.05, 1.85) - 0.04, 1.85, 0.96, [0.25, -0.5, 0.4])
+
+  // === BEAVERS DAM & LODGE (cleanly behind hero beaver) ===
+  for (let i = 0; i < 4; i++) {
+    const p: XYZ = [-6.4, 0.32 + i * 0.15, 1.45 + (i % 2) * 0.25]
+    const q: XYZ = [-4.15, 0.16 + i * 0.14, 1.35 + (i - 1.5) * 0.28]
+    b.stick(i % 2 === 0 ? '#814728' : '#6c3b22', p, q, 0.21, 0.19, 8)
+    b.stick('#ffca7b', q, [q[0] + 0.025, q[1], q[2]], 0.15, 0.15, 8)
   }
+  // Cross logs locking the beaver dam
+  b.stick('#7a4528', [-6.0, 0.55, 2.2], [-4.5, 0.25, 0.95], 0.16, 0.15, 7)
+  b.stick('#683920', [-5.5, 0.44, 0.95], [-4.3, 0.2, 2.05], 0.15, 0.14, 7)
+  // Cozy domed woody beaver lodge on the west bank
+  const lodgeY = ground(-6.8, 0.7)
+  b.gem('#754328', [-6.8, lodgeY + 0.26, 0.7], [1.28, 0.92, 1.15], [0, 0.35, 0], 0.45)
+  b.gem('#5c341f', [-6.75, lodgeY + 0.85, 0.65], [0.76, 0.42, 0.68], [0.1, 0.8, 0], 0.35)
+  for (let i = 0; i < 6; i++) {
+    const a = (i * pi) / 3 + 0.2
+    b.stick(
+      '#945834',
+      [-6.8 + cos(a) * 0.45, lodgeY + 0.55 + (i % 2) * 0.2, 0.7 + sin(a) * 0.45],
+      [-6.8 + cos(a) * 1.35, lodgeY + 0.15, 0.7 + sin(a) * 1.25],
+      0.06,
+      0.045,
+      6,
+    )
+  }
+  // Freshly chewed conical stump on the beaver bank
+  const chewedY = ground(-6.3, 3.6)
+  b.tube('#7a4629', [-6.3, chewedY + 0.22, 3.6], 0.22, 0.36, 0.58, 9)
+  b.tube('#ffca7b', [-6.3, chewedY + 0.6, 3.6], 0.04, 0.22, 0.22, 9)
+
+  // === BEARS CLEARING (BERRY BUSHES & HONEY POT) ===
+  for (const [bx, bz, bs] of [
+    [-8.2, -3.4, 0.82],
+    [-5.4, -4.5, 0.72],
+  ]) {
+    const by = ground(bx, bz)
+    bush(b, bx, by, bz, bs, '#448a3b')
+    for (let j = 0; j < 7; j++) {
+      const a = j * 0.92 + bx
+      b.ball(
+        '#e83f4d',
+        [bx + cos(a) * bs * 0.62, by + bs * (0.45 + (j % 3) * 0.24), bz + sin(a) * bs * 0.62],
+        [0.095, 0.095, 0.095],
+        undefined,
+        1,
+      )
+    }
+  }
+  // Cute golden honey pot tucked in the bears' clearing
+  const potY = ground(-6.0, -2.5)
+  b.tube('#d88732', [-6.0, potY + 0.24, -2.5], 0.27, 0.32, 0.48, 10)
+  b.tube('#f6be2e', [-6.0, potY + 0.49, -2.5], 0.3, 0.27, 0.12, 10)
+  b.tube('#ffdb66', [-6.0, potY + 0.54, -2.5], 0.21, 0.25, 0.06, 10)
+
+  // === BEES MEADOW (HANGING HIVE & WOODEN APIARY) ===
+  // Supporting branch extending toward hanging beehive at (7.4, 3.6, -4.1)
+  b.stick('#79401f', [10.4, 4.85, -3.8], [6.6, 4.22, -4.25], 0.21, 0.095)
+  b.stick('#8c4f27', [7.4, 4.35, -4.1], [7.4, 4.02, -4.1], 0.058)
+  for (let i = -2; i <= 2; i++) {
+    const r = 0.62 - i * i * 0.064
+    b.tube(
+      i % 2 === 0 ? '#ec8e13' : '#ffb825',
+      [7.4, 3.5 + i * 0.267, -4.1],
+      r,
+      r + 0.026,
+      0.292,
+      11,
+    )
+  }
+  b.ball('#61291f', [7.24, 3.35, -3.54], [0.175, 0.182, 0.119], undefined, 1)
+  // Miniature painted wooden apiary hive box on the meadow
+  const apiY = ground(8.1, -2.3)
+  b.box('#e8c37c', [8.1, apiY + 0.42, -2.3], [0.84, 0.78, 0.74], [0, -0.45, 0])
+  b.box('#d8a65a', [8.1, apiY + 0.12, -2.3], [0.92, 0.18, 0.82], [0, -0.45, 0])
+  b.tube('#c95e3a', [8.1, apiY + 0.94, -2.3], 0.05, 0.68, 0.34, 4, [0, -0.45 + pi / 4, 0])
+  b.box('#4b2c19', [7.94, apiY + 0.35, -1.96], [0.34, 0.1, 0.08], [0, -0.45, 0])
+
+  // === MUSHROOM CLUSTERS ===
   for (const [u, v] of [
-    [5, 3.49],
-    [-6.93, 1.1],
-    [7.26, -0.1],
-    [-3.82, -2],
-    [6.26, 5],
-    [-5, 5],
+    [5.4, 3.85],
+    [-8.6, 1.4],
+    [9.4, -0.6],
+    [-4.8, -2.2],
+    [7.4, 5.4],
+    [-6.9, 5.3],
+    [4.4, -2.1],
   ]) {
     for (let i = 0; i < 3; i++) {
       const x = u + i * 0.28,
@@ -489,21 +607,6 @@ function props(b: Batch, portrait: boolean) {
         )
     }
   }
-  // Hanging hive
-  b.stick('#79401f', [9, 4.69, -1.26], [6.12, 4.06, -1.86], 0.205, 0.092)
-  b.stick('#8c4f27', [6.8, 4.21, -1.71], [6.8, 3.91, -1.71], 0.056)
-  for (let i = -2; i <= 2; i++) {
-    const r = 0.62 - i * i * 0.064
-    b.tube(
-      i % 2 === 0 ? '#ec8e13' : '#ffb825',
-      [6.8, 3.38 + i * 0.267, -1.71],
-      r,
-      r + 0.026,
-      0.292,
-      11,
-    )
-  }
-  b.ball('#61291f', [6.64, 3.23, -1.155], [0.175, 0.182, 0.119], undefined, 1)
 }
 export function lily(b: Batch, x: number, z: number, r: number, bloom = false) {
   const n = 13,
@@ -539,17 +642,22 @@ export function landscape(portrait: boolean) {
   props(b, portrait)
   const main = b.mesh()
   detail(b)
-  lily(b, portrait ? 1.91 : 2.24, portrait ? 4.08 : 3.36, 0.97)
+  // Core lily pads for the frog family (hero, baby, and hopping pair)
+  lily(b, 3.3, 4.4, 0.98)
+  lily(b, 2.1, 5.4, 0.72)
+  lily(b, 4.4, 3.4, 0.68, true)
+  lily(b, 3.0, 2.9, 0.66)
+  // Additional decorative lily pads across the wider lagoon
   for (const [x, z, r, f] of [
-    [2.97, 4.5, 0.51, 1],
-    [1.61, 4.39, 0.373, 0],
-    [3.93, 3.59, 0.48, 0],
-    [-2.63, 5.14, 0.511, 1],
-    [-3.35, 5.92, 0.354, 0],
-    [1.67, -1.96, 0.367, 1],
-    [-1.88, -1.15, 0.338, 0],
-    [-2.26, 4.49, 0.349, 0],
-    [0.5, 6.29, 0.41, 0],
+    [4.1, 5.2, 0.52, 1],
+    [1.1, 6.2, 0.44, 0],
+    [-3.1, 5.8, 0.54, 1],
+    [-4.1, 6.8, 0.38, 0],
+    [2.3, -2.1, 0.42, 1],
+    [-2.1, -1.2, 0.36, 0],
+    [-2.7, 4.7, 0.38, 0],
+    [0.6, 7.6, 0.46, 1],
+    [3.8, 6.7, 0.4, 0],
   ])
     lily(b, x, z, r, !!f)
   const meadow = b.mesh()

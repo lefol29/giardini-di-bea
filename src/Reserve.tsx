@@ -19,8 +19,8 @@ export type ReserveProps = {
 type Controls = { x: number; y: number; zoom: number }
 type Markers = Partial<Record<Species, HTMLButtonElement | null>>
 const defaults = () => ({ x: 0, y: 0, zoom: 1 })
-const focusSize = { orso: 6.25, castoro: 3.86, scoiattolo: 4.84, ape: 3.35, rana: 2.87, pesce: 3.7 }
-const hitSize = { orso: 2.93, castoro: 1.75, scoiattolo: 2.15, ape: 1.52, rana: 1.41, pesce: 1.57 }
+const focusSize = { orso: 7.4, castoro: 5.5, scoiattolo: 5.9, ape: 5.0, rana: 4.5, pesce: 5.2 }
+const hitSize = { orso: 3.3, castoro: 2.2, scoiattolo: 2.4, ape: 1.9, rana: 1.8, pesce: 2.0 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 function Scene({
@@ -62,14 +62,14 @@ function Scene({
     const a = w.actors.find((a) => a.id === selected)
     const narrow = (ratio < 1.1 || size.width < 800) && !(size.height <= 620 && ratio > 1)
     const small = portrait ? clamp((0.55 - ratio) * 1.3, 0, 0.32) : 0
-    const fov = portrait ? 49.5 + small * 39 : clamp(40 + (1.26 - ratio) * 10, 40, 44)
+    const fov = portrait ? 56 + small * 22 : clamp(42 + (1.26 - ratio) * 10, 41, 46)
     let yaw = 0,
-      pitch = portrait ? 0.231 : 0.163,
+      pitch = portrait ? 0.365 + (size.height < 730 ? 0.015 : 0) : 0.275,
       dx = 0,
       dy = 0
     if (a) {
-      yaw = ctl.x * 0.35 + a.angle * (a.id === 'ape' ? 0 : a.id === 'pesce' ? 0.25 : 0.63)
-      pitch = (a.id === 'rana' || a.id === 'pesce' ? 0.25 : 0.107) + ctl.y * 0.18
+      yaw = ctl.x * 0.85 + a.angle * (a.id === 'ape' ? 0 : a.id === 'pesce' ? 0.22 : 0.58)
+      pitch = clamp((a.id === 'rana' || a.id === 'pesce' ? 0.27 : 0.14) + ctl.y * 0.25, 0.04, 0.55)
       const d =
         (focusSize[a.id] / (2 * Math.tan((fov * Math.PI) / 360))) *
         (narrow ? Math.max(1.13, 0.815 / ratio) : 1.06)
@@ -82,13 +82,14 @@ function Scene({
     } else {
       goal.set(...start)
       if (portrait) {
-        goal.set(0, 8.48 + small, 19.65)
-        if (size.height < 730) pitch += 0.019
+        goal.set(0, 13.6 + small * 1.4, 32.8)
       } else if (ratio > 2.2) goal.z -= 0.8
-      if (!portrait && size.height < 690) pitch += 0.012
-      goal.x = ctl.x * (portrait ? 4.2 : 3.3)
-      pitch += ctl.y * 0.058
-      yaw = ctl.x * 0.087
+      if (!portrait && size.height < 690) pitch += 0.015
+      goal.x = ctl.x * (portrait ? 10.5 : 9.5)
+      goal.y += Math.max(0, ctl.y) * 5.0
+      goal.z -= ctl.y * 2.2
+      pitch = clamp(pitch + ctl.y * 0.21, 0.12, 0.62)
+      yaw = ctl.x * 0.26
     }
     const k = m.init || reduced.matches || dt > 0.27 ? 1 : 1 - Math.exp(-Math.min(dt, 1) * 5.75)
     cam.position.lerp(goal, k)
@@ -191,7 +192,7 @@ export default function Reserve({ selected, choose, reset, ready, moved }: Reser
       draw.current()
       if (touches.size === 2) {
         const d = gap()
-        state.zoom = clamp((state.zoom * d) / (distance || 1), 1, 1.55)
+        state.zoom = clamp((state.zoom * d) / (distance || 1), 0.72, 2.15)
         distance = d
       } else {
         state.x = clamp(state.x - (x * 2.7) / src.clientWidth, -1, 1)
@@ -204,7 +205,7 @@ export default function Reserve({ selected, choose, reset, ready, moved }: Reser
     }
     function wheel(e: WheelEvent) {
       e.preventDefault()
-      controls.current.zoom = clamp(controls.current.zoom - e.deltaY * 0.0012, 1, 1.55)
+      controls.current.zoom = clamp(controls.current.zoom - e.deltaY * 0.0012, 0.72, 2.15)
       draw.current()
       moved()
     }
@@ -228,11 +229,11 @@ export default function Reserve({ selected, choose, reset, ready, moved }: Reser
         onCreated={({ invalidate }) => {
           draw.current = () => invalidate()
         }}
-        camera={{ position: start, fov: 39, near: 0.1, far: 240 }}
+        camera={{ position: start, fov: 42, near: 0.1, far: 240 }}
         shadows={{ type: T.PCFShadowMap }}
         dpr={[1, 1.55]}
       >
-        <fog attach="fog" args={['#d8edeb', 18, 61]} />
+        <fog attach="fog" args={['#d8edeb', 28, 88]} />
         <Scene selected={selected} controls={controls} markers={markers} ready={ready} />
       </Canvas>
       {!selected &&

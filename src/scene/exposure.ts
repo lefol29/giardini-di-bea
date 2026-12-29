@@ -23,7 +23,7 @@ export function applyLight(meshes: T.Mesh[], data: Uint8Array) {
       const side = ny < 0 && y < 1.6 ? -1 : 1
       const direct = sun * (0.15 + 0.93 * clamp(side * slope, 0, 1))
       const fill = (0.22 + sky * 0.65) * (0.79 + 0.21 * ny * side)
-      const edge = clamp((Math.abs(x) - 5) * 0.084 + (z - 4) * 0.06, 0, 0.53)
+      const edge = clamp((Math.abs(x) - 13.5) * 0.045 + (z - 9) * 0.035, 0, 0.42)
       const falloff = 1 - edge
       c.setXYZ(
         i,

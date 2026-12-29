@@ -20,12 +20,12 @@ function sample(dir: Vector3, direct: boolean) {
   const u = new Vector3(0, 1, 0)
     .cross(dir)
     .normalize()
-    .multiplyScalar(n / 41)
+    .multiplyScalar(n / 58)
   const v = dir.clone().cross(u)
   for (let i = 0; i < q.length; i += 3) {
     const x = p[i],
       y = p[i + 1],
-      z = p[i + 2] + 2
+      z = p[i + 2] + 3
     q[i] = x * u.x + y * u.y + z * u.z + n / 2
     q[i + 1] = x * v.x + y * v.y + z * v.z + n / 2
     q[i + 2] = x * dir.x + y * dir.y + z * dir.z

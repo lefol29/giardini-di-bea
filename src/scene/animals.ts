@@ -37,10 +37,20 @@ function smile(b: Batch, x: number, y: number, z: number, w: number, h: number, 
     b.stick(black, p(i), p(i + 1), t, t)
   }
 }
-function mammal(id: Species, b: Batch, h: Batch, tail: Batch) {
+function mammal(id: Species, b: Batch, h: Batch, tail: Batch, variant = 0) {
   const bear = id === 'orso',
     sq = id === 'scoiattolo'
-  const fur = bear ? '#995232' : sq ? '#ef6a25' : '#a65124'
+  const fur = bear
+    ? variant === 1
+      ? '#b36236'
+      : '#995232'
+    : sq
+      ? variant === 1
+        ? '#f57e2c'
+        : '#ef6a25'
+      : variant === 1
+        ? '#8f4420'
+        : '#a65124'
   const dark = bear ? '#66341f' : sq ? '#94371f' : '#693325'
   const tan = bear ? '#ffcd90' : sq ? '#ffe3b2' : '#ffb96a'
   const y = faceHeight[id]
@@ -48,7 +58,7 @@ function mammal(id: Species, b: Batch, h: Batch, tail: Batch) {
   // Belly, seated feet and toe beans.
   b.ball(fur, [0, y * 0.5, 0], [x * 0.89, y * 0.56, x * 0.8], undefined, 3, 0.32)
   b.ball(
-    bear ? '#d98953' : tan,
+    bear ? (variant === 1 ? '#e59960' : '#d98953') : tan,
     [0, y * 0.47, x * 0.42],
     [x * 0.67, y * 0.44, x * 0.46],
     undefined,
@@ -169,9 +179,9 @@ function mammal(id: Species, b: Batch, h: Batch, tail: Batch) {
   for (const s of sides) smile(h, s * x * 0.105, -x * 0.298, x * 0.999, x * 0.109, x * 0.063)
 }
 
-function frog(b: Batch, h: Batch) {
-  const green = '#78bc32',
-    lime = '#9cd946'
+function frog(b: Batch, h: Batch, variant = 0) {
+  const green = variant === 1 ? '#86cc3d' : '#78bc32',
+    lime = variant === 1 ? '#a7e24e' : '#9cd946'
   b.ball(green, [0, 0.4, 0], [0.57, 0.42, 0.49], undefined, 2)
   b.ball('#fff6a3', [0, 0.365, 0.255], [0.47, 0.37, 0.33], undefined, 2)
   for (const s of sides) {
@@ -212,31 +222,33 @@ function bee(b: Batch, h: Batch) {
   eyes(h, 0.243, 0.04, 0.715, 0.073)
   smile(h, 0, -0.082, 0.76, 0.101, 0.05)
 }
-function fish(b: Batch, h: Batch, t: Batch) {
-  const fin = '#ef4822'
-  b.ball('#ff7822', [0, 0, -0.08], [0.416, 0.47, 0.833], undefined, 3)
+function fish(b: Batch, h: Batch, t: Batch, variant = 0) {
+  const fin = variant === 1 ? '#ff6633' : variant === 2 ? '#ffca4b' : '#ef4822'
+  const bodyColor = variant === 1 ? '#ffb024' : variant === 2 ? '#f04c34' : '#ff7822'
+  const headColor = variant === 1 ? '#ffba33' : variant === 2 ? '#f55d42' : '#ff831d'
+  b.ball(bodyColor, [0, 0, -0.08], [0.416, 0.47, 0.833], undefined, 3)
   b.ball('#ffedbf', [0, -0.184, -0.038], [0.372, 0.328, 0.724], undefined, 2)
   b.ball(fin, [0, 0.383, -0.21], [0.086, 0.266, 0.32], [-0.42, 0, 0], 1)
   for (const s of sides) {
     b.ball(fin, [s * 0.438, -0.055, -0.015], [0.31, 0.077, 0.155], [0, s * 0.59, 0], 1)
-    t.ball('#ff641f', [0, s * 0.186, -0.95], [0.102, 0.387, 0.211], [-s * 0.81, 0, 0], 1)
+    t.ball(fin, [0, s * 0.186, -0.95], [0.102, 0.387, 0.211], [-s * 0.81, 0, 0], 1)
   }
-  h.ball('#ff831d', [0, 0.04, 0.293], [0.43, 0.46, 0.47], undefined, 2)
+  h.ball(headColor, [0, 0.04, 0.293], [0.43, 0.46, 0.47], undefined, 2)
   h.ball('#fff0c7', [0, -0.112, 0.377], [0.369, 0.348, 0.398], undefined, 2)
   eyes(h, 0.324, 0.08, 0.546, 0.094)
   for (const s of sides)
     h.ball('#ff8870', [s * 0.32, -0.06, 0.586], [0.084, 0.044, 0.023], [0, s * 0.68, 0], 1)
   smile(h, 0, -0.105, 0.778, 0.13, 0.053, 0.02)
 }
-export function animal(id: Species) {
+export function animal(id: Species, variant = 0) {
   const root = new T.Group()
   const b = new Batch(),
     h = new Batch(),
     t = new Batch()
   if (id === 'ape') bee(b, h)
-  else if (id === 'rana') frog(b, h)
-  else if (id === 'pesce') fish(b, h, t)
-  else mammal(id, b, h, t)
+  else if (id === 'rana') frog(b, h, variant)
+  else if (id === 'pesce') fish(b, h, t, variant)
+  else mammal(id, b, h, t, variant)
   const body = b.mesh(),
     head = h.mesh(),
     tail = t.vertex.length ? t.mesh() : new T.Group()
