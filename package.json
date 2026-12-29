@@ -1,30 +1,33 @@
 {
   "name": "giardini-di-bea",
   "version": "1.0.0",
-  "private": true,
-  "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "start": "node server.js"
+    "light": "tsx scripts/exposure.ts",
+    "test": "npm run build && node scripts/check.mjs"
   },
+  "type": "module",
   "dependencies": {
-    "@react-three/drei": "^9.120.4",
-    "@react-three/fiber": "^8.17.10",
-    "compression": "^1.8.0",
-    "express": "^4.21.2",
-    "firebase": "^13.5.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "three": "^0.170.0"
+    "@fontsource-variable/fraunces": "^6.0.2",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@react-three/fiber": "^9.8.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@types/three": "^0.170.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.3"
-  }
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.17",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
 }

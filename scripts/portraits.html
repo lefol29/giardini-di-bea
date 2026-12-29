@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="it">
+  <title>Ritratti</title>
+  <body>
+    <script type="module">
+      import * as T from 'three'
+      import { animal } from '../src/scene/animals'
+      import { species } from '../src/guide'
+      import { Batch, lights, reseed } from '../src/scene/model'
+      import { pine } from '../src/scene/landscape'
+      const renderer = new T.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+      })
+      renderer.setSize(256, 256)
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = T.PCFShadowMap
+      const frames = {
+        riserva: [0, 1.125, 2.62, 0],
+        orso: [0, 1.483, 1.889, 0],
+        castoro: [0, 1.236, 1.798, -0.21],
+        scoiattolo: [0.363, 1.126, 2.53, -0.34],
+        ape: [0, 0.2, 1.999, -0.69],
+        pesce: [-0.13, 0, 2.27, 1.1],
+        rana: [0, 0.748, 1.697, -0.086],
+      }
+      for (const id of ['riserva', ...species]) {
+        const scene = new T.Scene()
+        const [sun, hemi, rim] = lights(2.4, 512)
+        sun.position.set(-5, 9, 4)
+        rim.position.set(1, 2, -4)
+        hemi.intensity = 2.1
+        scene.add(sun, hemi, rim)
+        const [x, y, size, angle] = frames[id]
+        const k = size / 2
+        const camera = new T.OrthographicCamera(-k, k, k, -k, 0.1, 55)
+        camera.position.set(x, y + 1, 10)
+        camera.lookAt(x, y, 0)
+        if (id === 'riserva') {
+          const b = new Batch()
+          reseed(786)
+          pine(b, -0.313, 0.032, 0, 2.26, false, '#14885d')
+          pine(b, 0.477, 0.03, 0.43, 1.69, false, '#82bd39')
+          b.ball('#86bb32', [0, 0.136, 0.07], [1, 0.145, 0.69], undefined, 1)
+          scene.add(b.mesh())
+        } else {
+          const { root, head, tail } = animal(id)
+          root.rotation.y = angle
+          if (id === 'pesce') root.rotation.x = -0.113
+          if (id === 'castoro' || id === 'orso' || id === 'rana') scene.add(head)
+          else scene.add(root)
+          if (id === 'scoiattolo') tail.rotation.z = 0.12
+        }
+        renderer.render(scene, camera)
+        const image = document.createElement('img')
+        image.alt = id
+        image.src = renderer.domElement.toDataURL()
+        document.body.append(image)
+      }
+    </script>
+  </body>
+</html>

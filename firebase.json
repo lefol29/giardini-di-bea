@@ -23,6 +23,15 @@
         ]
       },
       {
+        "source": "**/*.@(webp|png|mp3|bin|svg)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
+      },
+      {
         "source": "/index.html",
         "headers": [
           {
