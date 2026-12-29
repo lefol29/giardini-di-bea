@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 const server = await preview({ preview: { port: 4178, strictPort: true, host: '127.0.0.1' } })
 const url = 'http://127.0.0.1:4178'
 const errors = []
+
 async function verify(webgl) {
   const browser = await chromium.launch({
     executablePath:
@@ -26,39 +27,52 @@ async function verify(webgl) {
     await p.goto(url)
     if (webgl) await p.locator('.viewport.loaded').waitFor()
     else await p.locator('.poster').waitFor()
+
+    // Confirm Diario is removed
+    assert.equal(await p.getByRole('button', { name: /diario/i }).count(), 0)
+
+    // Core species tap works
     await p.locator('.spot').first().tap()
     await p.getByText('Orso bruno').waitFor()
     await p.locator('.close').tap()
+
+    // Audio toggle works
     await p.getByRole('button', { name: 'Attiva i suoni del bosco' }).tap()
     await p.getByRole('button', { name: 'Disattiva i suoni' }).tap()
-    if (webgl) {
-      await p.mouse.move(160, 205)
-      await p.mouse.down()
-      await p.mouse.move(230, 235, { steps: 2 })
-      await p.mouse.up()
-      await p.locator('button.hint').tap()
-    }
-    const names = [
-      'Orso bruno',
-      'Castoro europeo',
-      'Scoiattolo rosso',
-      'Ape mellifera',
-      'Pesce rosso',
-      'Rana verde',
-    ]
-    for (let i = 1; i < names.length; i++) {
-      await p
-        .locator('nav button')
-        .nth(i + 1)
-        .tap()
-      assert.equal(await p.locator('.details h2').textContent(), names[i])
-    }
-    await p.reload()
-    await p.locator('.journal').tap()
-    assert.equal(await p.locator('.entries .found').count(), 6)
-    await p.locator('.entries button').nth(1).tap()
-    await p.getByText('Castoro europeo').waitFor()
+
+    // Minimized dock expands on tap & cycles all 3 themes
+    assert.equal(await p.locator('.dock-panel').isVisible(), false)
+    await p.locator('.dock-pill').tap()
+    await p.locator('.dock-panel').waitFor()
+    assert.equal(await p.locator('.dock-items button').count(), 12)
+    assert.equal(await p.locator('.dock-title strong').textContent(), 'Animali')
+
+    await p.getByRole('button', { name: 'Categoria successiva' }).tap()
+    assert.equal(await p.locator('.dock-title strong').textContent(), 'Zone')
+    assert.equal(await p.locator('.dock-items button').count(), 8)
+
+    await p.getByRole('button', { name: 'Categoria successiva' }).tap()
+    assert.equal(await p.locator('.dock-title strong').textContent(), 'Habitat')
+    assert.equal(await p.locator('.dock-items button').count(), 6)
+
+    // Cycle back to Animali & open Leo & Bea
+    await p.getByRole('button', { name: 'Categoria successiva' }).tap()
+    assert.equal(await p.locator('.dock-title strong').textContent(), 'Animali')
+    await p.locator('.dock-items button').filter({ hasText: 'Leo & Bea' }).tap()
+    assert.equal(await p.locator('.details h2').textContent(), 'Leo e Bea')
     await p.keyboard.press('Escape')
+
+    // Sentiero oval gravel trail stepping (WebGL mode)
+    if (webgl) {
+      await p.locator('.trail-toggle').tap()
+      await p.locator('.trail-bar').waitFor()
+      await p.getByRole('button', { name: 'Passo avanti sul sentiero' }).tap()
+      await p.getByRole('button', { name: 'Passo indietro sul sentiero' }).tap()
+      await p.locator('.trail-exit').tap()
+      await p.waitForTimeout(200)
+    }
+
+    // Responsive bounds check across viewports
     for (const [width, height] of [
       [844, 390],
       [1024, 768],
@@ -66,20 +80,32 @@ async function verify(webgl) {
       [1440, 900],
     ]) {
       await p.setViewportSize({ width, height })
-      await p.waitForTimeout(300)
-      const bounds = await p.locator('nav').boundingBox()
+      await p.waitForTimeout(250)
+      const pill = await p.locator('.dock-pill').boundingBox()
       assert(
-        bounds.x >= 0 &&
-          bounds.y >= 0 &&
-          bounds.x + bounds.width <= width &&
-          bounds.y + bounds.height <= height,
+        pill && pill.x >= 0 && pill.y >= 0 && pill.x + pill.width <= width && pill.y + pill.height <= height,
+        `dock-pill out of bounds at ${width}x${height}`,
       )
+      await p.locator('.dock-pill').tap()
+      await p.waitForTimeout(150)
+      const panel = await p.locator('.dock-panel').boundingBox()
+      assert(
+        panel &&
+          panel.x >= 0 &&
+          panel.y >= 0 &&
+          panel.x + panel.width <= width &&
+          panel.y + panel.height <= height,
+        `dock-panel out of bounds at ${width}x${height}`,
+      )
+      await p.locator('.dock-pill').tap()
     }
+
     console.log(webgl ? 'Scena 3D verificata' : 'Versione senza WebGL verificata')
   } finally {
     await browser.close()
   }
 }
+
 try {
   await verify(false)
   await verify(true)

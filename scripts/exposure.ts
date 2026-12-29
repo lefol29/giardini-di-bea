@@ -4,7 +4,7 @@
 import { landscape } from '../src/scene/landscape.ts'
 import { writeFileSync } from 'node:fs'
 import { Vector3 } from 'three'
-const n = 1024
+const n = 1536
 const zBuffer = new Float32Array(n * n)
 const [terrain, flowers] = landscape(false)
 const t = terrain.geometry.attributes.position.array
@@ -20,12 +20,12 @@ function sample(dir: Vector3, direct: boolean) {
   const u = new Vector3(0, 1, 0)
     .cross(dir)
     .normalize()
-    .multiplyScalar(n / 58)
+    .multiplyScalar(n / 92)
   const v = dir.clone().cross(u)
   for (let i = 0; i < q.length; i += 3) {
     const x = p[i],
       y = p[i + 1],
-      z = p[i + 2] + 3
+      z = p[i + 2] + 1
     q[i] = x * u.x + y * u.y + z * u.z + n / 2
     q[i + 1] = x * v.x + y * v.y + z * v.z + n / 2
     q[i + 2] = x * dir.x + y * dir.y + z * dir.z

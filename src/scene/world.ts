@@ -110,12 +110,11 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const contraptions = createContraptions()
   const expansions = createExpansions()
   const terrainUniforms = applyLight([main, meadow], baked)
-  const [sun, hemi, rim] = lights(20, 2048)
+  const [sun, hemi, rim] = lights(32, 2048)
   const dust = pollen()
   const blossomPetals = petals()
   const seedCloud = dandelionSeeds()
 
-  // Pre-allocated pool of 4 interactive water ripples
   const pokeRipples = Array.from({ length: 4 }, () => {
     const mat = new T.MeshBasicMaterial({
       color: '#ecffff',
@@ -154,7 +153,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     blossomPetals,
     seedCloud.points,
   )
-  // Keep clouds on Layer 0 so they drift continuously without invalidating the Layer 1 cache
   for (const item of [sky, peaks, far, main, meadow, falls]) item.layers.set(1)
   hemi.layers.enable(1)
   rim.layers.enable(1)
@@ -177,14 +175,14 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     return shadow
   }
 
-  // Unified spacious habitat coordinates (deterministic t = 0 home pose)
+  // Spacious habitat coordinates inside the expanded gravel oval (deterministic t = 0 home pose)
   const locations: Record<Species, [number, number, number, number, number, number]> = {
-    orso: [-6.8, ground(-6.8, -3.8) - 0.05, -3.8, 1.32, 0.46, 1.42],
-    castoro: [-4.4, -0.45, 2.75, 1.04, 0.56, 0.96],
-    scoiattolo: [6.2, ground(6.2, 1.2) + 0.55, 1.2, 1.04, -0.52, 1.12],
-    ape: [5.4, 3.25, -3.4, 0.92, -0.62, 0.05],
-    pesce: [-0.6, 0.44, 1.4, 0.92, 0.78, 0],
-    rana: [3.3, 0.06, 4.4, 0.86, -0.44, 0.54],
+    orso: [-9.2, ground(-9.2, -7.4) - 0.05, -7.4, 1.32, 0.46, 1.42],
+    castoro: [-6.2, -0.45, 5.2, 1.04, 0.56, 0.96],
+    scoiattolo: [7.4, ground(7.4, 7.2) + 0.55, 7.2, 1.04, -0.52, 1.12],
+    ape: [8.8, 3.25, 1.8, 0.92, -0.62, 0.05],
+    pesce: [-1.2, 0.44, 3.2, 0.92, 0.78, 0],
+    rana: [1.4, 0.06, 7.4, 0.86, -0.44, 0.54],
   }
 
   const actors = species.map((id, i) => {
@@ -213,24 +211,21 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     }
   })
 
-  // Squirrel hero 3-point clearing circuit
   const squirrelStops: [number, number, number][] = [
-    [6.2, ground(6.2, 1.2) + 0.55, 1.2], // Hero stump
-    [5.3, ground(5.3, 2.0) - 0.04, 2.0], // Acorn meadow
-    [7.1, ground(7.1, 2.3) - 0.04, 2.3], // East orchard edge
+    [7.4, ground(7.4, 7.2) + 0.55, 7.2],
+    [6.6, ground(6.6, 8.1) - 0.04, 8.1],
+    [8.4, ground(8.4, 8.2) - 0.04, 8.2],
   ]
 
-  // Hero frog 3-pad lily circuit
   const frogStops: [number, number, number][] = [
-    [3.3, 0.06, 4.4],
-    [3.0, 0.06, 2.9],
-    [4.4, 0.06, 3.4],
+    [1.4, 0.06, 7.4],
+    [1.0, 0.06, 5.8],
+    [2.2, 0.06, 6.4],
   ]
 
   // === COMPANION ANIMAL FAMILIES ===
-  // 1. Bear cub trailing beside Mama Bear
   const cubParts = animal('orso', 1)
-  const cubHome = new T.Vector3(-5.25, ground(-5.25, -3.05) - 0.04, -3.05)
+  const cubHome = new T.Vector3(-7.6, ground(-7.6, -6.5) - 0.04, -6.5)
   const cubScale = 0.76
   const cubAngle = 0.22
   cubParts.root.position.copy(cubHome)
@@ -239,9 +234,8 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const cubShadow = addShadow(cubHome.x, cubHome.y + 0.08, cubHome.z, cubScale, 0.88)
   group.add(cubParts.root)
 
-  // 2. Second beaver swimming beside the dam & west brook mouth
   const beaver2Parts = animal('castoro', 1)
-  const beaver2Home = new T.Vector3(-2.95, -0.46, 1.55)
+  const beaver2Home = new T.Vector3(-4.8, -0.46, 3.6)
   const beaver2Scale = 0.84
   const beaver2Angle = 0.28
   beaver2Parts.root.position.copy(beaver2Home)
@@ -250,13 +244,12 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const beaver2Shadow = addShadow(beaver2Home.x, 0.016, beaver2Home.z, beaver2Scale, 0.72)
   group.add(beaver2Parts.root)
 
-  // 3. Second squirrel scampering along the mossy fallen log to the strawberry patch
   const sq2Parts = animal('scoiattolo', 1)
-  const sq2Home = new T.Vector3(4.35, ground(4.35, 2.88) + 0.34, 2.88)
+  const sq2Home = new T.Vector3(6.15, ground(6.15, 8.2) + 0.34, 8.2)
   const sq2Stops: [number, number, number][] = [
-    [4.35, ground(4.35, 2.88) + 0.34, 2.88],
-    [5.35, ground(5.35, 2.68) + 0.34, 2.68],
-    [4.6, ground(4.6, 3.7) - 0.04, 3.7],
+    [6.15, ground(6.15, 8.2) + 0.34, 8.2],
+    [6.85, ground(6.85, 8.0) + 0.34, 8.0],
+    [6.0, ground(6.0, 9.1) - 0.04, 9.1],
   ]
   const sq2Scale = 0.78
   const sq2Angle = -0.68
@@ -266,12 +259,11 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   const sq2Shadow = addShadow(sq2Home.x, sq2Home.y + 0.04, sq2Home.z, sq2Scale * 0.8, 0.75)
   group.add(sq2Parts.root)
 
-  // 4. Bee swarm (4 companion bees orbiting beehive, apiary, east apple tree, and flowers)
   const swarmConfigs = [
-    { cx: 7.4, cy: 3.6, cz: -4.1, rx: 1.35, rz: 1.15, speed: 1.15, phase: 0.2, s: 0.68 },
-    { cx: 7.2, cy: 2.3, cz: -2.2, rx: 1.15, rz: 1.25, speed: -1.32, phase: 1.8, s: 0.62 },
-    { cx: 8.8, cy: 3.2, cz: -1.6, rx: 1.45, rz: 1.05, speed: 1.05, phase: 3.1, s: 0.74 },
-    { cx: 6.4, cy: 2.8, cz: -2.8, rx: 1.32, rz: 1.12, speed: 1.24, phase: 4.6, s: 0.65 },
+    { cx: 9.6, cy: 3.6, cz: 1.4, rx: 1.45, rz: 1.25, speed: 1.15, phase: 0.2, s: 0.68 },
+    { cx: 9.8, cy: 2.3, cz: 3.1, rx: 1.25, rz: 1.35, speed: -1.32, phase: 1.8, s: 0.62 },
+    { cx: 10.6, cy: 3.1, cz: 0.4, rx: 1.45, rz: 1.15, speed: 1.05, phase: 3.1, s: 0.74 },
+    { cx: 8.6, cy: 2.8, cz: 2.0, rx: 1.32, rz: 1.12, speed: 1.24, phase: 4.6, s: 0.65 },
   ]
   const swarmBees = swarmConfigs.map((cfg) => {
     const parts = animal('ape', 0)
@@ -285,12 +277,11 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     return { ...cfg, ...parts }
   })
 
-  // 5. Schooling koi, goldfish & aqua-teal trout cruising along the river & lagoon
   const fishConfigs = [
-    { cz: -1.6, rz: 2.6, offset: -0.25, rx: 0.9, y: 0.41, speed: 0.42, phase: 0.4, s: 0.76, variant: 1 },
-    { cz: 3.2, rz: 2.2, offset: -0.45, rx: 1.25, y: 0.4, speed: -0.38, phase: 2.2, s: 0.72, variant: 2 },
-    { cz: 4.8, rz: 2.3, offset: 0.35, rx: 1.15, y: 0.42, speed: 0.46, phase: 4.0, s: 0.68, variant: 1 },
-    { cz: 1.0, rz: 3.8, offset: 0.15, rx: 1.05, y: 0.41, speed: 0.34, phase: 5.1, s: 0.74, variant: 3 },
+    { cz: -3.2, rz: 3.2, offset: -0.25, rx: 0.9, y: 0.41, speed: 0.42, phase: 0.4, s: 0.76, variant: 1 },
+    { cz: 4.8, rz: 2.8, offset: -0.45, rx: 1.45, y: 0.4, speed: -0.38, phase: 2.2, s: 0.72, variant: 2 },
+    { cz: 7.4, rz: 2.6, offset: 0.35, rx: 1.35, y: 0.42, speed: 0.46, phase: 4.0, s: 0.68, variant: 1 },
+    { cz: 1.2, rz: 4.6, offset: 0.15, rx: 1.15, y: 0.41, speed: 0.34, phase: 5.1, s: 0.74, variant: 3 },
   ]
   const schoolFish = fishConfigs.map((cfg) => {
     const parts = animal('pesce', cfg.variant)
@@ -304,11 +295,10 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     return { ...cfg, ...parts, shadow }
   })
 
-  // 6. Baby frog + hopping frog on distinct non-colliding lily pads
   const babyFrogParts = animal('rana', 1)
   const babyStops: [number, number, number][] = [
-    [2.1, 0.06, 5.4],
-    [1.1, 0.06, 6.2],
+    [0.4, 0.06, 8.8],
+    [-0.4, 0.06, 9.6],
   ]
   const babyFrogScale = 0.56
   const babyFrogAngle = -0.22
@@ -320,8 +310,8 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
 
   const hopperParts = animal('rana', 1)
   const hopperStops: [number, number, number][] = [
-    [4.1, 0.06, 5.2],
-    [3.8, 0.06, 6.7],
+    [2.0, 0.06, 8.4],
+    [1.6, 0.06, 10.2],
   ]
   const hopperScale = 0.7
   hopperParts.root.position.set(...hopperStops[0])
@@ -501,7 +491,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       if (fog) fog.color.copy(terrainUniforms.fogColor.value)
     }
 
-    // Decay transient interactive effects
     if (stepDt > 0) {
       windBurst *= Math.exp(-stepDt * 0.42)
       if (windBurst < 0.005) windBurst = 0
@@ -511,7 +500,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       if (waterPoke.strength < 0.01) waterPoke.strength = 0
     }
 
-    // Update interactive water ripples pool
     for (const r of pokeRipples) {
       if (!r.mesh.visible) continue
       const age = t - r.start
@@ -537,11 +525,10 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     contraptions.update(t, moodVal, stepDt, windBurst, attractPos, attractStrength)
     expansions.update(t, stepDt, moodVal, seasonVec, windBurst)
 
-    // Drifting clouds (Layer 0, zero Layer 1 cache invalidation) & alpine birds
-    clouds.position.x = sin(t * 0.032) * 14
+    clouds.position.x = sin(t * 0.025) * 14
     clouds.position.y = sin(t * 0.06) * 0.25
-    birds.position.x = 5 + sin(t * 0.079) * 18
-    birds.position.y = 11.2 + sin(t * 0.55) * 0.48
+    birds.position.x = 5 + sin(t * 0.072) * 22
+    birds.position.y = 13.5 + sin(t * 0.55) * 0.48
     for (const [i, p] of foam.entries()) p.position.y = 0.12 * sin(i * 7.1 + t * 3.1)
     for (const [i, p] of rings.entries()) {
       const f = (t * 0.47 + i * 0.32) % 1
@@ -551,7 +538,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     }
     flecks.position.z = 0.22 * sin(t * 0.65)
 
-    // Hero actors wander smoothly (t === 0 stays pinned deterministically at home)
     for (const actor of actors) {
       const { id, i, home, root, head, tail, wings, s, angle, shadow } = actor
       const f = i + t * 1.63
@@ -640,12 +626,12 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       } else if (id === 'pesce') {
         const jump = Math.pow(clamp(sin(t * 1.461), 0, 1), 4)
         if (t > 0) {
-          const rawZ = home.z + 1.15 * (1 - cos(w * 0.36))
+          const rawZ = home.z + 1.4 * (1 - cos(w * 0.36))
           const lim = Math.max(0.4, width(rawZ) - 0.9)
-          const rawX = home.x + 1.25 * sin(w * 0.36)
+          const rawX = home.x + 1.35 * sin(w * 0.36)
           const x = river(rawZ) + clamp(rawX - river(rawZ), -lim, lim)
-          const vx = 1.25 * 0.36 * cos(w * 0.36)
-          const vz = 1.15 * 0.36 * sin(w * 0.36)
+          const vx = 1.35 * 0.36 * cos(w * 0.36)
+          const vz = 1.4 * 0.36 * sin(w * 0.36)
           actor.baseY = home.y
           actor.heading = lerpAngle(actor.heading, Math.atan2(vx, vz), clamp(stepDt * 4.5, 0, 1))
           root.position.set(x, home.y - 0.061 + sin(f) * 0.078 + 0.58 * jump, rawZ)
@@ -677,8 +663,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       }
     }
 
-    // === COMPANION FAMILIES ===
-    // Bear cub trails beside Mama Bear with bouncy steps
     const fc = t * 2.1 + 1.4
     if (t > 0) {
       const cx = cubHome.x + 1.45 * sin(lastBearWander * 0.24)
@@ -696,7 +680,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     cubParts.head.rotation.z = 0.08 * cos(fc * 0.55)
     cubParts.head.rotation.x = -0.05 + 0.08 * sin(fc)
 
-    // Second beaver swimming a figure-8 beside the dam & west brook mouth
     const fb = t * 1.5 + 0.9
     if (t > 0) {
       const bx = beaver2Home.x + 0.82 * sin(t * 0.36)
@@ -710,7 +693,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     }
     beaver2Parts.head.rotation.y = 0.14 * sin(fb * 0.8)
 
-    // Second squirrel scampering along mossy log & strawberry patch
     const fs = t * 2.0 + 2.3
     if (t > 0) {
       const sc = sampleCircuit(sq2Stops, t * 0.16, 0.42, 0.38)
@@ -723,7 +705,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     sq2Parts.tail.rotation.z = 0.16 * sin(fs * 2.1)
     sq2Parts.head.rotation.y = 0.18 * sin(fs * 0.9)
 
-    // Bee swarm orbiting beehive, apiary, east apple tree, and meadow
     for (const [idx, b] of swarmBees.entries()) {
       const a = t * b.speed + b.phase
       const x = b.cx + sin(a) * b.rx
@@ -737,7 +718,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       b.wings.forEach((wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.56 * sin(t * 38 + idx * 1.7)))
     }
 
-    // Schooling koi, goldfish & aqua-teal trout staying safely within riverbanks (and drawn to tapped ripples)
     for (const sf of schoolFish) {
       const a = t * sf.speed + sf.phase
       const z = sf.cz + sin(a) * sf.rz
@@ -746,7 +726,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       let targetZ = z
       if (waterPoke.strength > 0.05) {
         const dPoke = Math.hypot(x - waterPoke.x, z - waterPoke.z)
-        const pull = clamp(1 - dPoke / 6.5, 0, 1) * waterPoke.strength * 0.55
+        const pull = clamp(1 - dPoke / 7.5, 0, 1) * waterPoke.strength * 0.55
         if (pull > 0.02) {
           targetZ = z + (waterPoke.z - z) * pull
           const pLim = Math.max(0.4, width(targetZ) - 0.85)
@@ -766,7 +746,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       sf.shadow.position.set(x, 0.016, targetZ)
     }
 
-    // Baby frog hopping between its 2 lily pads
     const ff = t * 2.4 + 0.5
     if (t > 0) {
       const bc = sampleCircuit(babyStops, t * 0.19, 0.62, 0.52)
@@ -777,7 +756,6 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     babyFrogParts.root.scale.y = babyFrogScale * (1 + 0.032 * sin(ff))
     babyFrogParts.head.rotation.y = 0.14 * sin(ff * 0.6)
 
-    // Hopping frog between blooming outer lily pads
     if (t > 0) {
       const hc = sampleCircuit(hopperStops, t * 0.22, 0.6, 0.68)
       hopperParts.root.position.set(hc.x, hc.baseY + hc.arcY, hc.z)
@@ -801,7 +779,8 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     triggerHit,
     getNotePos: expansions.getNotePos,
     getChickPositions: expansions.getChickPositions,
+    getExtraAnimalPos: expansions.getExtraAnimalPos,
   }
 }
 export type World = ReturnType<typeof createWorld>
-export const start: XYZ = [0, 8.4, 25.5]
+export const start: XYZ = [0, 15.6, 38.2]

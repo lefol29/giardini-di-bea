@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Batch, type XYZ, pi, sin, cos, clamp } from './model'
-import { ground, westBrookPoints, eastBrookPoints } from './landscape'
+import { ground, river, westBrookPoints, eastBrookPoints } from './landscape'
+import { northBridgeArch, southBridgeArch } from './path'
 
 function smoothstep(edge0: number, edge1: number, x: number) {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
@@ -120,8 +121,8 @@ function buildBrooks() {
  */
 function buildWestWaterwheel() {
   const root = new T.Group()
-  const wx = -7.2
-  const wz = -0.75
+  const wx = -10.8
+  const wz = -1.2
   const by = ground(wx, wz)
 
   // Static wooden A-frame trestle, hollowed log chute, and seesaw pivot fork
@@ -133,18 +134,18 @@ function buildWestWaterwheel() {
   st.stick('#82502e', [wx, by + 0.88, wz - 0.62], [wx, by + 0.88, wz + 0.62], 0.065, 0.065, 7)
 
   // Slanted hollowed split-log chute sloping from apple tree side down to seesaw
-  const chuteStart: XYZ = [-8.0, by + 1.92, -1.25]
-  const chuteEnd: XYZ = [-5.7, by + 0.72, -0.55]
+  const chuteStart: XYZ = [-11.6, by + 1.92, -1.7]
+  const chuteEnd: XYZ = [-9.3, by + 0.72, -1.0]
   st.stick('#8c5530', chuteStart, chuteEnd, 0.14, 0.13, 7)
   // Raised side rails along the chute
-  st.stick('#a86c3e', [-8.0, by + 2.02, -1.39], [-5.7, by + 0.82, -0.69], 0.048, 0.045, 5)
-  st.stick('#a86c3e', [-8.0, by + 2.02, -1.11], [-5.7, by + 0.82, -0.41], 0.048, 0.045, 5)
+  st.stick('#a86c3e', [-11.6, by + 2.02, -1.84], [-9.3, by + 0.82, -1.14], 0.048, 0.045, 5)
+  st.stick('#a86c3e', [-11.6, by + 2.02, -1.56], [-9.3, by + 0.82, -0.86], 0.048, 0.045, 5)
   // Support stilts under chute
-  st.stick('#623a21', [-7.9, ground(-7.9, -1.25) - 0.15, -1.25], [-7.9, by + 1.88, -1.25], 0.065, 0.055, 6)
-  st.stick('#623a21', [-6.45, ground(-6.45, -0.78) - 0.15, -0.78], [-6.45, by + 1.05, -0.78], 0.06, 0.05, 6)
+  st.stick('#623a21', [-11.5, ground(-11.5, -1.7) - 0.15, -1.7], [-11.5, by + 1.88, -1.7], 0.065, 0.055, 6)
+  st.stick('#623a21', [-10.05, ground(-10.05, -1.23) - 0.15, -1.23], [-10.05, by + 1.05, -1.23], 0.06, 0.05, 6)
   // Fork pivot for the leaf seesaw
-  const pivX = -5.25
-  const pivZ = -0.45
+  const pivX = -8.85
+  const pivZ = -0.9
   const pivY = ground(pivX, pivZ) + 0.44
   st.stick('#6c4024', [pivX, ground(pivX, pivZ) - 0.15, pivZ], [pivX, pivY, pivZ], 0.075, 0.065, 6)
   st.tube('#8b5732', [pivX, pivY, pivZ], 0.11, 0.11, 0.08, 7)
@@ -195,7 +196,7 @@ function buildWestWaterwheel() {
 
   // Wooden trip lever at top of chute releasing the apple
   const lever = new T.Group()
-  lever.position.set(-8.12, by + 2.28, -1.25)
+  lever.position.set(-11.72, by + 2.28, -1.7)
   const lb = new Batch()
   lb.stick('#804c2b', [-0.32, 0.08, 0], [0.22, -0.05, 0], 0.045, 0.038, 6)
   lb.ball('#61ad3b', [-0.32, 0.14, 0], [0.15, 0.055, 0.11], [0, 0, 0.2], 0)
@@ -338,8 +339,8 @@ function absSin(x: number) {
  */
 function buildEastBambooFountain() {
   const root = new T.Group()
-  const gx = 4.3
-  const gz = -1.95
+  const gx = 7.8
+  const gz = 0.2
   const gy = ground(gx, gz)
 
   const st = new Batch()
@@ -348,19 +349,19 @@ function buildEastBambooFountain() {
     st.stick('#6b4125', [gx, gy - 0.15, gz + dz], [gx, gy + 0.88, gz + dz], 0.058, 0.048, 6)
   }
   // Upper angled bamboo water spout
-  st.stick('#6c9933', [5.15, gy + 1.56, gz - 0.22], [4.56, gy + 1.22, gz - 0.08], 0.085, 0.075, 8)
-  st.stick('#466923', [5.18, gy + 1.56, gz - 0.22], [5.18, gy - 0.15, gz - 0.22], 0.06, 0.052, 6)
+  st.stick('#6c9933', [8.65, gy + 1.56, gz - 0.22], [8.06, gy + 1.22, gz - 0.08], 0.085, 0.075, 8)
+  st.stick('#466923', [8.68, gy + 1.56, gz - 0.22], [8.68, gy - 0.15, gz - 0.22], 0.06, 0.052, 6)
   // Mossy knock-stone under the bamboo tube back end
   st.gem('#7b8278', [gx + 0.56, gy + 0.18, gz], [0.28, 0.22, 0.26], [0, 0.4, 0], 0.4)
   st.gem('#60993a', [gx + 0.56, gy + 0.34, gz], [0.22, 0.07, 0.2], undefined, 0.3)
   // Stand for the 6-blade leafy pinwheel
-  const pwX = 3.55
-  const pwZ = -1.85
+  const pwX = 7.05
+  const pwZ = 0.3
   const pwY = ground(pwX, pwZ) + 0.52
   st.stick('#6d4327', [pwX, ground(pwX, pwZ) - 0.12, pwZ], [pwX, pwY, pwZ], 0.052, 0.044, 6)
   // Crooked twig holding the hanging acorn bell
-  const bellX = 4.92
-  const bellZ = -1.55
+  const bellX = 8.42
+  const bellZ = 0.6
   const bellTopY = ground(bellX, bellZ) + 1.38
   st.stick('#6b4125', [bellX + 0.25, ground(bellX, bellZ) - 0.12, bellZ - 0.1], [bellX + 0.18, bellTopY + 0.08, bellZ], 0.052, 0.04, 6)
   st.stick('#6b4125', [bellX + 0.18, bellTopY + 0.08, bellZ], [bellX, bellTopY, bellZ], 0.04, 0.032, 5)
@@ -444,7 +445,7 @@ function buildEastBambooFountain() {
       // Upper spout steady pouring droplets
       for (const [i, d] of spoutDrops.entries()) {
         const u = (t * 2.4 + i / spoutDrops.length) % 1
-        d.position.set(4.54 - u * 0.06, gy + 1.18 - u * u * 0.34, gz - 0.06)
+        d.position.set(8.04 - u * 0.06, gy + 1.18 - u * u * 0.34, gz - 0.06)
         d.scale.setScalar(0.85 + 0.2 * sin(u * pi))
       }
 
@@ -501,8 +502,8 @@ function buildEastBambooFountain() {
  */
 function buildVinePulley() {
   const root = new T.Group()
-  const px = 3.9
-  const pz = -4.6
+  const px = 8.4
+  const pz = -2.6
   const py = ground(px, pz)
   const topY = py + 2.55
 
@@ -633,9 +634,9 @@ function buildVinePulley() {
  */
 function buildChimneySmoke() {
   const root = new T.Group()
-  const cx = 6.8 + 1.14
-  const cz = -13.2 - 0.402
-  const cy = ground(6.8, -13.2) - 0.1 + 4.78
+  const cx = 11.8 + 1.14
+  const cz = -17.6 - 0.402
+  const cy = ground(11.8, -17.6) - 0.1 + 4.78
   const puffs: { mesh: T.Mesh; mat: T.MeshBasicMaterial; phase: number }[] = []
 
   const geo = new T.DodecahedronGeometry(0.24, 0)
@@ -675,8 +676,8 @@ function buildChimneySmoke() {
  */
 function buildCabinGlow() {
   const root = new T.Group()
-  const x = 6.8
-  const z = -13.2
+  const x = 11.8
+  const z = -17.6
   const y = ground(x, z) - 0.1
   const mat = new T.MeshBasicMaterial({
     color: '#ffd257',
@@ -744,14 +745,16 @@ function buildCabinGlow() {
 function buildButterflies() {
   const root = new T.Group()
   const configs = [
-    { cx: -6.2, cy: 1.5, cz: -1.8, rx: 1.9, rz: 1.4, speed: 0.72, phase: 0.3, col: '#ffe047' },
-    { cx: 5.5, cy: 1.4, cz: 0.5, rx: 1.8, rz: 1.6, speed: -0.68, phase: 1.5, col: '#5fd4ff' },
-    { cx: 8.6, cy: 2.3, cz: -9.8, rx: 1.9, rz: 1.5, speed: 0.78, phase: 2.6, col: '#ff7d8e' },
-    { cx: -7.8, cy: 1.9, cz: 2.8, rx: 1.6, rz: 1.4, speed: 0.65, phase: 3.9, col: '#c78eff' },
-    { cx: 6.8, cy: 1.6, cz: 3.4, rx: 1.5, rz: 1.3, speed: -0.75, phase: 5.0, col: '#ffad5c' },
-    { cx: 4.4, cy: 1.7, cz: -7.4, rx: 1.7, rz: 1.4, speed: 0.8, phase: 0.9, col: '#7af0b8' },
-    { cx: -8.8, cy: 2.5, cz: -6.6, rx: 1.8, rz: 1.4, speed: 0.7, phase: 4.4, col: '#ffb3d6' },
-    { cx: 9.8, cy: 2.7, cz: -4.8, rx: 1.6, rz: 1.3, speed: -0.66, phase: 1.9, col: '#ffe77a' },
+    { cx: -9.8, cy: 1.7, cz: -4.2, rx: 2.2, rz: 1.8, speed: 0.72, phase: 0.3, col: '#ffe047' },
+    { cx: 8.6, cy: 1.6, cz: 2.2, rx: 2.2, rz: 1.9, speed: -0.68, phase: 1.5, col: '#5fd4ff' },
+    { cx: 13.6, cy: 2.5, cz: -13.8, rx: 2.1, rz: 1.7, speed: 0.78, phase: 2.6, col: '#ff7d8e' },
+    { cx: -10.8, cy: 2.0, cz: 5.4, rx: 2.0, rz: 1.7, speed: 0.65, phase: 3.9, col: '#c78eff' },
+    { cx: 9.2, cy: 1.8, cz: 8.8, rx: 2.0, rz: 1.6, speed: -0.75, phase: 5.0, col: '#ffad5c' },
+    { cx: 6.4, cy: 1.9, cz: -10.8, rx: 2.1, rz: 1.6, speed: 0.8, phase: 0.9, col: '#7af0b8' },
+    { cx: -15.2, cy: 2.6, cz: -14.2, rx: 2.2, rz: 1.8, speed: 0.7, phase: 4.4, col: '#ffb3d6' },
+    { cx: 18.2, cy: 2.7, cz: -4.6, rx: 2.1, rz: 1.7, speed: -0.66, phase: 1.9, col: '#ffe77a' },
+    { cx: -4.2, cy: 1.9, cz: 13.2, rx: 2.0, rz: 1.5, speed: 0.74, phase: 3.1, col: '#a8f0ff' },
+    { cx: 4.6, cy: 2.1, cz: 12.8, rx: 2.0, rz: 1.5, speed: -0.7, phase: 5.7, col: '#ffd280' },
   ]
 
   const flies = configs.map((cfg) => {
@@ -859,9 +862,10 @@ function buildButterflies() {
 function buildDragonflies() {
   const root = new T.Group()
   const configs = [
-    { cx: 2.2, cy: 0.72, cz: 4.5, rx: 1.5, rz: 1.3, speed: 0.58, phase: 0.2, col: '#2be4d2' },
-    { cx: 0.2, cy: 0.82, cz: 3.1, rx: 1.7, rz: 1.6, speed: -0.52, phase: 2.4, col: '#69c4ff' },
-    { cx: 3.4, cy: 0.68, cz: 5.8, rx: 1.3, rz: 1.2, speed: 0.64, phase: 4.3, col: '#a88cff' },
+    { cx: 0.8, cy: 0.76, cz: 7.5, rx: 1.9, rz: 1.6, speed: 0.58, phase: 0.2, col: '#2be4d2' },
+    { cx: -1.4, cy: 0.84, cz: 5.8, rx: 2.1, rz: 1.8, speed: -0.52, phase: 2.4, col: '#69c4ff' },
+    { cx: 2.1, cy: 0.72, cz: 9.2, rx: 1.7, rz: 1.4, speed: 0.64, phase: 4.3, col: '#a88cff' },
+    { cx: -0.2, cy: 0.8, cz: 10.6, rx: 1.8, rz: 1.4, speed: -0.6, phase: 1.1, col: '#ff9ec4' },
   ]
 
   const bugs = configs.map((cfg) => {
@@ -912,10 +916,11 @@ function buildDragonflies() {
  */
 function buildSongbirds() {
   const root = new T.Group()
-  const fenceY = ground(7.5, -9.1) + 0.74
+  const fenceY = ground(12.5, -13.5) + 0.74
   const configs = [
-    { x: 1.5, y: 1.72, z: -5.88, body: '#6b4d3e', belly: '#ee6034', phase: 0.4, angle: 0.4 },
-    { x: 7.5, y: fenceY, z: -9.1, body: '#3c9be0', belly: '#fff1cc', phase: 2.3, angle: -0.6 },
+    { x: 1.8, y: northBridgeArch(1.8) + 0.72, z: -13.62, body: '#6b4d3e', belly: '#ee6034', phase: 0.4, angle: 0.4 },
+    { x: 12.5, y: fenceY, z: -13.5, body: '#3c9be0', belly: '#fff1cc', phase: 2.3, angle: -0.6 },
+    { x: -1.2, y: southBridgeArch(-1.2) + 0.72, z: 14.12, body: '#7c5d3a', belly: '#ffd24c', phase: 4.1, angle: 0.25 },
   ]
 
   const birds = configs.map((cfg) => {
@@ -981,19 +986,19 @@ function buildRiverBoats() {
   rb.stick('#d9a05d', [-0.46, 0.3, -0.35], [-0.32, 0.28, 0.45], 0.028, 0.022, 5)
   rb.stick('#d9a05d', [0.46, 0.3, -0.35], [0.32, 0.28, 0.45], 0.028, 0.022, 5)
   rowboat.add(rb.mesh())
-  rowboat.position.set(2.25, 0.04, -9.5)
+  rowboat.position.set(3.2, 0.04, -10.8)
   rowboat.rotation.y = 0.22
   root.add(rowboat)
 
   // Helper matching landscape.ts river(z)
-  const riverX = (z: number) => 0.35 + 1.85 * sin(-(z + 2.0) * 0.32)
+  const riverX = river
 
   return {
     group: root,
     update(t: number) {
       // Leaf boat drifts gracefully downstream from z = -10.2 to +11.6 (34s calm voyage)
-      const p = (t * 0.029 + 0.18) % 1
-      const z = -10.2 + p * 21.8
+      const p = (t * 0.024 + 0.18) % 1
+      const z = -18.5 + p * 35.0
       const wobble = sin(p * pi * 6) * 0.48
       const x = riverX(z) + wobble
       const nz = z + 0.35
@@ -1042,9 +1047,9 @@ export function createContraptions() {
   const boats = buildRiverBoats()
 
   const hitTargets: T.Object3D[] = [
-    makeContraptionProxy(1.45, -6.9, ground(-6.9, -0.75) + 0.9, -0.75, 'mulino'),
-    makeContraptionProxy(1.25, 4.3, ground(4.3, -1.95) + 0.85, -1.95, 'fontana'),
-    makeContraptionProxy(1.15, 3.9, ground(3.9, -4.6) + 1.3, -4.6, 'pulley'),
+    makeContraptionProxy(1.45, -10.4, ground(-10.4, -1.2) + 0.9, -1.2, 'mulino'),
+    makeContraptionProxy(1.25, 7.8, ground(7.8, 0.2) + 0.85, 0.2, 'fontana'),
+    makeContraptionProxy(1.15, 8.4, ground(8.4, -2.6) + 1.3, -2.6, 'pulley'),
   ]
 
   group.add(

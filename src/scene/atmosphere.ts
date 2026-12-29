@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch, type XYZ, rnd, reseed, pi, cos, sin, abs, mix, color } from './model'
-import { pine, river, width, waterfallX } from './landscape'
+import { pine, river, width, waterfallX, waterfallZ } from './landscape'
 import { sides } from './animals'
 
 export function alpine() {
@@ -9,7 +9,7 @@ export function alpine() {
   const skyMood = { value: 0 }
   const skySeason = { value: new T.Vector4(1, 0, 0, 0) }
   const sky = new T.Mesh(
-    new T.SphereGeometry(180, 32, 18),
+    new T.SphereGeometry(240, 32, 18),
     new T.ShaderMaterial({
       uniforms: { mood: skyMood, season: skySeason },
       side: T.BackSide,
@@ -20,12 +20,11 @@ export function alpine() {
     uniform float mood;
     uniform vec4 season;
     void main(){
-      vec3 d=normalize(v-vec3(0.,8.4,25.5));
-      float h=smoothstep(-.023,.24,d.y);
+      vec3 d=normalize(v-vec3(0.,12.,0.));
+      float h=smoothstep(-.025,.26,d.y);
       vec3 mBot=vec3(1.,.925,.679), mTop=vec3(.101,.559,.931);
       vec3 gBot=vec3(1.,.73,.42),   gTop=vec3(.24,.40,.72);
       vec3 nBot=vec3(.56,.34,.45),  nTop=vec3(.07,.13,.29);
-      // Subtle seasonal sky character
       mBot=mix(mBot,vec3(1.,.86,.62),season.z*.55);
       mBot=mix(mBot,vec3(.88,.94,1.),season.w*.75);
       mTop=mix(mTop,vec3(.20,.54,.84),season.w*.55);
@@ -34,11 +33,11 @@ export function alpine() {
       vec3 bot=mix(mix(mBot,gBot,tGold),nBot,tNight);
       vec3 top=mix(mix(mTop,gTop,tGold),nTop,tNight);
       vec3 sky=mix(bot,top,h);
-      vec3 sunDir=normalize(mix(vec3(-.126,.12,-1.),vec3(-.18,.07,-1.),tGold));
+      vec3 sunDir=normalize(mix(vec3(-.18,.18,-1.),vec3(-.26,.09,-1.),tGold));
       float dist=length(d-sunDir);
       vec3 glowCol=mix(vec3(.76,.45,.085),vec3(.92,.42,.12),tGold);
       glowCol=mix(glowCol,vec3(.32,.40,.62),tNight);
-      sky+=glowCol*exp(-dist*11.);
+      sky+=glowCol*exp(-dist*10.);
       vec3 discCol=mix(vec3(1.,.992,.769),vec3(1.,.91,.62),tGold);
       discCol=mix(discCol,vec3(.95,.96,1.),tNight);
       sky=mix(sky,discCol,1.-smoothstep(.024,.026,dist));
@@ -48,11 +47,15 @@ export function alpine() {
     }),
   )
   sky.renderOrder = -5
-  for (let i = 0; i < 16; i++) {
-    const x = rnd(-95, 95),
-      y = rnd(10.5, 24),
-      z = rnd(-92, -64),
-      r = rnd(0.85, 1.8)
+
+  // 360-degree low-poly clouds encircling the valley
+  for (let i = 0; i < 28; i++) {
+    const ang = (i / 28) * pi * 2 + rnd(-0.08, 0.08)
+    const dist = rnd(72, 112)
+    const x = cos(ang) * dist
+    const z = sin(ang) * dist
+    const y = rnd(14, 30)
+    const r = rnd(1.0, 2.05)
     for (let j = -3; j <= 3; j++) {
       const s = r * (1.57 - 0.29 * abs(j)) * rnd(0.6, 1.25)
       b.gem(
@@ -66,22 +69,27 @@ export function alpine() {
   }
   const clouds = b.mesh(false)
   clouds.material.fog = clouds.material.toneMapped = false
+
+  // 360-degree concentric alpine mountain rings (taller snow-capped peaks North, scenic ridges all around)
   for (let k = 0; k < 3; k++) {
-    const z = [-66, -47, -33][k]
+    const rad = [96, 78, 60][k]
     const base = ['#a9c5d5', '#79a9ba', '#629a9e'][k]
-    for (let i = -8; i <= 8; i++) {
-      const x = i * (16 - 3 * k) + rnd(-3, 3),
-        v = z + rnd(-4, 2)
-      const h = k === 0 ? rnd(10.5, 15.6) : k === 1 ? rnd(7.0, 10.8) : rnd(4.2, 7.2)
-      const w = rnd(0.81, 1.62) * h
+    const count = 26 - k * 2
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * pi * 2 + k * 0.14
+      const x = cos(ang) * (rad + rnd(-4, 4))
+      const z = sin(ang) * (rad + rnd(-4, 4))
+      const northBoost = 0.72 + 0.45 * Math.max(0, -sin(ang))
+      const h = (k === 0 ? rnd(12.5, 18.8) : k === 1 ? rnd(8.2, 12.6) : rnd(5.0, 8.6)) * northBoost
+      const w = rnd(0.88, 1.52) * h
       const rings: XYZ[][] = []
       for (let j = 0; j < 4; j++) {
         const d = [0.03, 0.22, 0.52, 1.2][j]
         const row: XYZ[] = []
         for (let l = 0; l <= 10; l++) {
-          const a = -pi / 2 + l * 0.314
-          const r = d * rnd(0.81, 1.17)
-          row.push([x + w * r * sin(a), h * (1 - d * rnd(0.79, 1.21)), v + w * 0.51 * r * cos(a)])
+          const a = -pi / 2 + l * 0.314 + ang + pi / 2
+          const rr = d * rnd(0.82, 1.18)
+          row.push([x + w * rr * sin(a), h * (1 - d * rnd(0.79, 1.21)) - 1.2, z + w * 0.55 * rr * cos(a)])
         }
         rings.push(row)
       }
@@ -98,21 +106,27 @@ export function alpine() {
   }
   const peaks = b.mesh(false)
   peaks.material.fog = peaks.material.toneMapped = false
-  for (let i = 0; i < 310; i++) {
-    const x = rnd(-60, 60),
-      z = rnd(-31, -19.5),
-      h = rnd(1.7, 4.7)
-    const y = 2.15 + 1.48 * sin(x * 0.21 - 0.51) + cos(z * 0.6 - x * 0.21)
-    b.ball('#55935a', [x, y - 2.46, z], [4, 2.4, 4])
-    pine(b, x, y - 0.98, z, h, true)
+
+  // 360-degree forested foothills (soft gap where the river flows South)
+  for (let i = 0; i < 420; i++) {
+    const ang = rnd(0, pi * 2)
+    const dist = rnd(33.5, 49.0)
+    const x = cos(ang) * dist
+    const z = sin(ang) * dist - 1.0
+    if (z > 24 && abs(x - river(z)) < 7.5) continue
+    const h = rnd(2.2, 5.8)
+    const y = 2.8 + 1.45 * sin(x * 0.16 - 0.5) + cos(z * 0.22 - x * 0.15) + Math.max(0, dist - 38) * 0.18
+    b.ball('#55935a', [x, y - 2.6, z], [4.6, 2.8, 4.6])
+    pine(b, x, y - 1.0, z, h, true)
   }
   const far = b.mesh()
   far.castShadow = far.receiveShadow = false
+
   const birds = new T.Group()
-  for (let i = 0; i < 6; i++) {
-    const x = rnd(-4.5, 4.5),
-      y = rnd(-1, 1.2),
-      sz = rnd(0.3, 0.68)
+  for (let i = 0; i < 8; i++) {
+    const x = rnd(-6.5, 6.5),
+      y = rnd(-1, 1.5),
+      sz = rnd(0.32, 0.72)
     for (const s of sides) {
       b.tri(
         [x, y, 0],
@@ -131,7 +145,7 @@ export function alpine() {
   const flock = b.mesh(false)
   flock.material.fog = false
   birds.add(flock)
-  birds.position.set(6, 11.2, -34)
+  birds.position.set(6, 13.5, -36)
   return { sky, clouds, peaks, far, birds, skyMood, skySeason }
 }
 
@@ -140,7 +154,7 @@ export function stream() {
   const waterMood = { value: 0 }
   const waterSeason = { value: new T.Vector4(1, 0, 0, 0) }
   const water = new T.Mesh(
-    new T.PlaneGeometry(58, 48),
+    new T.PlaneGeometry(116, 84),
     new T.ShaderMaterial({
       uniforms: { time, mood: waterMood, season: waterSeason },
       vertexShader: `varying vec3 v;
@@ -157,19 +171,19 @@ export function stream() {
     void main(){
       float t=time*.52;
       float z=v.z;
-      float center=.35-1.85*sin((z+2.)*.32);
-      float wid=1.85+3.15/(1.+exp(-(z-1.8)*.78))+.38*cos(.65*z);
+      float center=.4+2.25*sin((z+22.2)*.165);
+      float dLag=(z-5.2)/6.8;
+      float wid=2.15+3.65*exp(-dLag*dLag)+.32*cos(.45*z);
       float side=sign(v.x-center);
-      float bank=wid+side*(.21*sin(z*1.72+side)+.1*cos(z*3.1))-abs(v.x-center);
+      float bank=wid+side*(.24*sin(z*1.35+side)+.12*cos(z*2.5))-abs(v.x-center);
       float ripple=noise(v.xz*vec2(1.8,12.)-vec2(t*.3,t*2.7));
       float n=noise(v.xz*vec2(1.,4.)+ripple*.141+vec2(0.,t));
       float s=bank+(n-.5)*.49;
       vec3 color=mix(vec3(.006,.371,.523),vec3(.082,.592,.687),smoothstep(.72,2.53,s));
-      color=mix(color,vec3(.005,.181,.319),.69*smoothstep(2.,9.5,z));
-      color=mix(color,vec3(.14,.604,.712),.84*smoothstep(1.,8.,-z));
+      color=mix(color,vec3(.005,.181,.319),.69*smoothstep(3.,14.,z));
+      color=mix(color,vec3(.14,.604,.712),.84*smoothstep(4.,18.,-z));
       color=mix(color,vec3(.013,.29,.232),.61*(1.-smoothstep(.02,1.6,s)));
       color+=floor(6.*(n*.71+.31*ripple))*.023-.046;
-      // Seasonal water character
       color=mix(color,color*vec3(.96,1.02,.88),season.z*.55);
       color=mix(color,mix(color,vec3(.32,.68,.88),.36),season.w);
       float light=smoothstep(.91,.957,n)*.65+smoothstep(.93,.99,ripple)*.38;
@@ -188,38 +202,38 @@ export function stream() {
     }),
   )
   water.rotation.x = -pi * 0.5
-  water.position.z = -2.2
+  water.position.z = 0
   reseed(2381)
   const b = new Batch()
-  for (let i = 0; i < 18; i++) {
-    const x = waterfallX - 1.12 + i * 0.132,
-      z = rnd(-11.98, -11.62),
-      h = rnd(3.15, 3.72)
+  for (let i = 0; i < 20; i++) {
+    const x = waterfallX - 1.25 + i * 0.132,
+      z = waterfallZ + rnd(-0.18, 0.18),
+      h = rnd(3.6, 4.25)
     const c = mix('#39cbe7', '#efffff', rnd(0.012, 0.97))
-    b.box(c, [x, h / 2, z], [0.26, h + 0.42, 0.62], [0.118, 0, 0])
-    b.box(c, [x, h, z - 0.68], [0.258, 0.38, 1.12])
+    b.box(c, [x, h / 2, z], [0.27, h + 0.45, 0.65], [0.118, 0, 0])
+    b.box(c, [x, h, z - 0.72], [0.268, 0.42, 1.2])
   }
   const falls = b.mesh(false)
   falls.material.toneMapped = false
   const foam = []
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 14; j++) {
-      const x = rnd(-1.55, 1.55),
-        z = rnd(-0.68, 0.56),
-        s = rnd(0.16, 0.45)
+      const x = rnd(-1.7, 1.7),
+        z = rnd(-0.72, 0.62),
+        s = rnd(0.18, 0.48)
       b.gem('#e4ffff', [x, 0.16, z], [s, s * 1.06, s])
     }
     const p = b.mesh(false)
-    p.position.set(waterfallX, 0, -11.5)
+    p.position.set(waterfallX, 0, waterfallZ + 0.4)
     foam.push(p)
   }
   const rings: T.Mesh[] = []
   for (const [x, z, r] of [
-    [-4.4, 2.75, 0.92],
-    [-2.95, 1.55, 0.72],
-    [3.3, 4.4, 1.02],
-    [-0.6, 1.4, 0.74],
-    [waterfallX, -11.4, 1.55],
+    [-6.2, 5.2, 0.92],
+    [-4.8, 3.6, 0.72],
+    [1.4, 7.4, 1.02],
+    [-1.2, 3.2, 0.74],
+    [waterfallX, waterfallZ + 0.5, 1.65],
   ]) {
     const p = new T.Mesh(
       new T.RingGeometry(r, r + 0.026, 40),
@@ -234,9 +248,8 @@ export function stream() {
     p.rotation.x = -pi * 0.5
     rings.push(p)
   }
-  // Light flecks drift with the wider current
-  for (let i = 0; i < 220; i++) {
-    const z = rnd(-11, 10),
+  for (let i = 0; i < 320; i++) {
+    const z = rnd(-21, 18),
       x = river(z) + rnd(-1, 1) * (width(z) - 0.35),
       r = rnd(0.032, 0.24)
     b.ball('#bcfaf4', [x, 0.017, z], [r, 0.009, r * 0.165])
@@ -247,7 +260,7 @@ export function stream() {
 
 export function pollen() {
   const p = []
-  for (let i = 0; i < 240; i++) p.push(rnd(-18, 18), rnd(0.4, 6.2), rnd(-14, 11))
+  for (let i = 0; i < 320; i++) p.push(rnd(-26, 26), rnd(0.4, 6.8), rnd(-24, 22))
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   const material = new T.ShaderMaterial({
@@ -272,7 +285,7 @@ export function pollen() {
         float boost=0.;
         if(firefly>0.08 && attractStrength>0.01){
           float dist=length(p-attractPos);
-          float pull=exp(-dist*0.16)*attractStrength*clamp(firefly,0.,1.);
+          float pull=exp(-dist*0.14)*attractStrength*clamp(firefly,0.,1.);
           vec3 orbit=attractPos+vec3(cos(time*2.2+phase)*0.85,sin(time*1.8+phase)*0.45,sin(time*2.2+phase)*0.85);
           p=mix(p,orbit,pull*0.72);
           boost=pull*0.55;
@@ -295,18 +308,14 @@ export function pollen() {
   return new T.Points(geo, material)
 }
 
-/**
- * Zero-CPU-cost GPU drifting blossoms (spring), sunlit petals (summer),
- * maple leaves (autumn), and soft alpine snowflakes (winter).
- */
 export function petals() {
   reseed(941)
   const pos: number[] = []
   const col: number[] = []
   const palette = ['#ffb7cf', '#ffd6e4', '#fff5f8', '#a8e356', '#ffd966']
   const tmp = new T.Color()
-  for (let i = 0; i < 110; i++) {
-    pos.push(rnd(-16, 16), rnd(0.8, 7.6), rnd(-14, 10))
+  for (let i = 0; i < 160; i++) {
+    pos.push(rnd(-24, 24), rnd(0.8, 7.6), rnd(-22, 20))
     tmp.set(palette[i % palette.length])
     col.push(tmp.r, tmp.g, tmp.b)
   }
@@ -371,9 +380,6 @@ export function petals() {
   return new T.Points(geo, material)
 }
 
-/**
- * Interactive dandelion seed puff cloud burst on GPU (160 reusable slots, 1 draw call).
- */
 export function dandelionSeeds() {
   const count = 160
   const pos = new Float32Array(count * 3)

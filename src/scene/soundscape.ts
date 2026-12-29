@@ -235,3 +235,38 @@ export function playChickChirp(high = false, pan = 0) {
   chirp(0.115, base * 1.06, peak * 1.05)
 }
 
+export function playGravelStep(pan = 0) {
+  const c = getCtx()
+  if (!c) return
+  const now = c.currentTime
+  const dur = 0.068
+  const len = Math.floor(c.sampleRate * dur)
+  const buffer = c.createBuffer(1, len, c.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    const env = Math.sin((i / len) * Math.PI)
+    data[i] = (Math.random() * 2 - 1) * env
+  }
+  const src = c.createBufferSource()
+  src.buffer = buffer
+
+  const filter = c.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.Q.value = 1.15
+  const jitter = 0.9 + Math.random() * 0.22
+  filter.frequency.setValueAtTime(1220 * jitter, now)
+  filter.frequency.exponentialRampToValueAtTime(680 * jitter, now + dur)
+
+  const gain = c.createGain()
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.linearRampToValueAtTime(0.055, now + 0.012)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+
+  src.connect(filter)
+  filter.connect(gain)
+  connectOut(c, gain, pan)
+  src.start(now)
+  src.stop(now + dur + 0.02)
+}
+
+
