@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "giardino-bea",
+    "production": "giardino-bea"
+  }
+}

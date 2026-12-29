@@ -25,4 +25,17 @@ bun run build
 npm start
 ```
 
-Il progetto include sia `server.js` (per deploy su Google Cloud Run) sia `firebase.json` (pronto per Firebase Hosting da `dist/`).
+## Firebase Hosting & Deploy
+
+- **Progetto Firebase:** `giardino-bea`
+- **URL live:** `https://giardino-bea.web.app` (alternativo: `https://giardino-bea.firebaseapp.com`)
+- **Configurazione SDK:** `src/firebase.ts` (Analytics inizializzato solo lato browser se supportato)
+- **Deploy manuale via CLI:**
+
+```bash
+npx -y firebase-tools@latest deploy --only hosting --project giardino-bea
+```
+
+- **Deploy automatico (GitHub Actions):** il workflow `.github/workflows/firebase-hosting.yml` compila a ogni push su `main` e pubblica automaticamente su Firebase Hosting quando è presente il secret di repository `FIREBASE_SERVICE_ACCOUNT_GIARDINO_BEA`.
+
+Il progetto include sia `firebase.json` (per Firebase Hosting da `dist/` con header di cache CDN) sia `server.js` (per eventuali deploy su Google Cloud Run).
