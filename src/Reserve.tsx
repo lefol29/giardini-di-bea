@@ -9,6 +9,7 @@ import type { HitMeta } from './scene/expansions'
 import {
   playBellChime,
   playBerryPop,
+  playChickChirp,
   playWaterPluck,
   playWindWhoosh,
   playWoodKnock,
@@ -51,6 +52,7 @@ type Controls = { x: number; y: number; z: number; yaw: number; zoom: number }
 type Markers = Partial<Record<Species, HTMLButtonElement | null>>
 type LandmarkMarkers = Partial<Record<Landmark, HTMLButtonElement | null>>
 type NoteMarkers = Partial<Record<BeaNoteId, HTMLButtonElement | null>>
+type ChickLabels = { leo: HTMLSpanElement | null; bea: HTMLSpanElement | null }
 type PendingTap = { x: number; y: number; pan: number } | null
 const defaults = (): Controls => ({ x: 0, y: 0, z: 0, yaw: 0, zoom: 1 })
 const focusSize: Record<Species, number> = {
@@ -97,6 +99,7 @@ function Scene({
   markers,
   landmarkMarkers,
   noteMarkers,
+  chickLabels,
   ready,
 }: Pick<
   ReserveProps,
@@ -117,6 +120,7 @@ function Scene({
   markers: MutableRefObject<Markers>
   landmarkMarkers: MutableRefObject<LandmarkMarkers>
   noteMarkers: MutableRefObject<NoteMarkers>
+  chickLabels: MutableRefObject<ChickLabels>
 }) {
   const { size } = useThree()
   const ratio = size.width / size.height
@@ -222,6 +226,9 @@ function Scene({
             else if (meta.id === 'traghetto') playWoodKnock(2, tap.pan)
             else if (meta.id === 'pulley') playWaterPluck(tap.pan)
             else playBerryPop(tap.pan)
+          } else if (meta.kind === 'chick') {
+            w.triggerHit(meta, t)
+            playChickChirp(meta.id === 'bea', tap.pan)
           }
         } else if (raycaster.ray.intersectPlane(waterPlane, planeHit)) {
           if (
@@ -453,6 +460,38 @@ function Scene({
       }
     }
 
+    const chicks = w.getChickPositions()
+    for (const id of ['leo', 'bea'] as const) {
+      const el = chickLabels.current[id]
+      if (!el) continue
+      const p = chicks[id]
+      projected.set(p[0], p[1] + 0.86, p[2])
+      const dist = cam.position.distanceTo(projected)
+      const show = clamp((13.5 - dist) / 3.5, 0, 1)
+      projected.project(cam)
+      if (
+        show <= 0.02 ||
+        projected.z > 1 ||
+        projected.x < -0.94 ||
+        projected.x > 0.94 ||
+        projected.y < -0.86 ||
+        projected.y > 0.86
+      ) {
+        el.style.cssText = 'visibility:hidden;opacity:0'
+      } else {
+        el.style.cssText =
+          'visibility:visible;opacity:' +
+          show.toFixed(3) +
+          ';transform:translate(-50%,-100%) translate(' +
+          (projected.x + 1) * size.width * 0.5 +
+          'px,' +
+          (1 - projected.y) * size.height * 0.5 +
+          'px) scale(' +
+          (0.86 + 0.14 * show).toFixed(3) +
+          ')'
+      }
+    }
+
     let subjectDist = 0
     if (a) subjectDist = cam.position.distanceTo(a.root.position)
     else if (lm) {
@@ -503,6 +542,7 @@ export default function Reserve({
   const markers = useRef<Markers>({})
   const landmarkMarkers = useRef<LandmarkMarkers>({})
   const noteMarkers = useRef<NoteMarkers>({})
+  const chickLabels = useRef<ChickLabels>({ leo: null, bea: null })
   const stage = useRef<HTMLDivElement>(null)
   const draw = useRef<() => void>(() => {})
 
@@ -643,6 +683,7 @@ export default function Reserve({
           markers={markers}
           landmarkMarkers={landmarkMarkers}
           noteMarkers={noteMarkers}
+          chickLabels={chickLabels}
           ready={ready}
         />
       </Canvas>
@@ -702,6 +743,26 @@ export default function Reserve({
             <span>{beaNotes[id].name}</span>
           </button>
         ))}
+      <span
+        className="chick-label chick-leo"
+        aria-hidden="true"
+        ref={(el) => {
+          chickLabels.current.leo = el
+        }}
+      >
+        <i />
+        Leo
+      </span>
+      <span
+        className="chick-label chick-bea"
+        aria-hidden="true"
+        ref={(el) => {
+          chickLabels.current.bea = el
+        }}
+      >
+        <i />
+        Bea
+      </span>
     </div>
   )
 }

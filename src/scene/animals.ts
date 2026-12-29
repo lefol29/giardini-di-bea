@@ -271,7 +271,7 @@ export function animal(id: Species, variant = 0) {
   return { root, head, tail, wings }
 }
 
-export type ExtraAnimalKind = 'lontra' | 'coniglio' | 'tartaruga' | 'martin' | 'riccio'
+export type ExtraAnimalKind = 'lontra' | 'coniglio' | 'tartaruga' | 'martin' | 'riccio' | 'pulcino'
 
 function buildOtter(b: Batch, h: Batch, t: Batch) {
   const fur = '#7c4d35'
@@ -413,6 +413,62 @@ function buildHedgehog(b: Batch, h: Batch) {
   return 0.22
 }
 
+function buildChick(b: Batch, h: Batch, t: Batch, variant = 0) {
+  const blonde = variant === 0
+  const bodyCol = blonde ? '#ffe052' : '#363544'
+  const bellyCol = blonde ? '#fff5bd' : '#525064'
+  const tailCol = blonde ? '#f4c732' : '#2c2b38'
+  const tuftMain = blonde ? '#ffea75' : '#474558'
+  const tuftSide = blonde ? '#f7cb3e' : '#363544'
+  const beakTop = blonde ? '#ff8c1a' : '#ff9422'
+  const beakBot = blonde ? '#e86f12' : '#e57214'
+  const footCol = '#f0821d'
+
+  // Cute legs & splayed three-toe orange feet resting on y = 0
+  for (const s of sides) {
+    const fx = s * 0.11
+    b.stick(footCol, [fx, 0.15, 0.0], [fx, 0.035, 0.02], 0.032, 0.028, 5)
+    b.stick(footCol, [fx, 0.035, 0.02], [fx, 0.025, 0.14], 0.024, 0.014, 4)
+    b.stick(footCol, [fx, 0.035, 0.02], [fx - 0.055, 0.025, 0.12], 0.022, 0.013, 4)
+    b.stick(footCol, [fx, 0.035, 0.02], [fx + 0.055, 0.025, 0.12], 0.022, 0.013, 4)
+    b.ball(footCol, [fx, 0.028, -0.04], [0.028, 0.02, 0.045], undefined, 0)
+  }
+
+  // Plump round fluffy chick body & lighter belly
+  b.ball(bodyCol, [0, 0.3, -0.02], [0.28, 0.25, 0.31], undefined, 2, 0.22)
+  b.ball(bellyCol, [0, 0.28, 0.14], [0.2, 0.18, 0.17], undefined, 1)
+
+  // Cute fluffy rear tail tuft
+  t.ball(tailCol, [0, 0.32, -0.31], [0.11, 0.095, 0.11], [-0.4, 0, 0], 1)
+  t.tube(tailCol, [0, 0.38, -0.36], 0.015, 0.065, 0.14, 5, [-0.95, 0, 0])
+
+  // Head + adorable 2-feather tuft on top
+  h.ball(bodyCol, [0, 0, 0.05], [0.24, 0.22, 0.24], undefined, 2, 0.16)
+  h.tube(tuftMain, [0, 0.23, 0.03], 0.015, 0.062, 0.16, 5, [-0.18, 0, 0.12])
+  h.tube(tuftSide, [0.04, 0.21, -0.03], 0.012, 0.052, 0.13, 5, [-0.42, 0, -0.25])
+
+  // Cute pointed low-poly orange beak
+  h.tube(beakTop, [0, -0.02, 0.29], 0.012, 0.058, 0.13, 5, [pi / 2 + 0.08, 0, 0])
+  h.tube(beakBot, [0, -0.05, 0.26], 0.01, 0.042, 0.095, 5, [pi / 2 + 0.28, 0, 0])
+
+  // Expressive sparkling eyes + rosy blush cheeks
+  for (const s of sides) {
+    h.ball(blush, [s * 0.165, -0.03, 0.19], [0.046, 0.026, 0.022], [0, s * 0.48, 0], 0)
+    if (blonde) {
+      // Bright emerald-green iris rim for blonde Bea
+      h.ball('#2ea355', [s * 0.115, 0.04, 0.205], [0.062, 0.062, 0.034], [0, s * 0.22, 0], 1)
+      h.ball('#18211b', [s * 0.115, 0.04, 0.218], [0.041, 0.042, 0.028], [0, s * 0.22, 0], 1)
+      h.ball('#ffffff', [s * 0.115 - 0.015, 0.06, 0.246], [0.018, 0.018, 0.013], undefined, 0)
+    } else {
+      // Glossy dark eyes with bold white catchlights so Leo reads warmly against black plumage
+      h.ball('#111016', [s * 0.115, 0.04, 0.212], [0.052, 0.052, 0.036], [0, s * 0.22, 0], 1)
+      h.ball('#ffffff', [s * 0.115 - 0.015, 0.062, 0.246], [0.022, 0.022, 0.014], undefined, 1)
+      h.ball('#ffffff', [s * 0.115 + 0.017, 0.022, 0.243], [0.011, 0.011, 0.008], undefined, 0)
+    }
+  }
+  return 0.58
+}
+
 export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
   const root = new T.Group()
   const b = new Batch(),
@@ -423,6 +479,7 @@ export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
   else if (kind === 'coniglio') headY = buildBunny(b, h, t, variant)
   else if (kind === 'tartaruga') headY = buildTurtle(b, h)
   else if (kind === 'martin') headY = buildKingfisher(b, h)
+  else if (kind === 'pulcino') headY = buildChick(b, h, t, variant)
   else headY = buildHedgehog(b, h)
 
   const body = b.mesh(),
@@ -453,6 +510,16 @@ export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
       )
       const w = wb.mesh()
       w.position.set(s * 0.14, 0.28, -0.02)
+      wings.push(w)
+      root.add(w)
+    }
+  } else if (kind === 'pulcino') {
+    const wingCol = variant === 0 ? '#f4c732' : '#23222b'
+    for (const s of sides) {
+      const wb = new Batch()
+      wb.ball(wingCol, [s * 0.06, -0.02, -0.03], [0.065, 0.11, 0.15], [0.22, 0, s * 0.28], 1)
+      const w = wb.mesh()
+      w.position.set(s * 0.25, 0.31, -0.02)
       wings.push(w)
       root.add(w)
     }

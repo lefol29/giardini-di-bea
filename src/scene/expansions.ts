@@ -8,6 +8,7 @@ export type HitMeta =
   | { kind: 'note'; id: BeaNoteId }
   | { kind: 'dandelion'; idx: number }
   | { kind: 'contraption'; id: string }
+  | { kind: 'chick'; id: 'leo' | 'bea' }
 
 function smoothstep(edge0: number, edge1: number, x: number) {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
@@ -705,6 +706,151 @@ function buildBeaNotes(hitTargets: T.Object3D[]) {
   }
 }
 
+function chickShadowTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const c = canvas.getContext('2d')!
+  const g = c.createRadialGradient(32, 32, 1, 32, 32, 32)
+  g.addColorStop(0, '#2d1510d8')
+  g.addColorStop(0.5, '#29181082')
+  g.addColorStop(1, '#29181000')
+  c.fillStyle = g
+  c.fillRect(0, 0, 64, 64)
+  return new T.CanvasTexture(canvas)
+}
+
+function buildCabinChicks(hitTargets: T.Object3D[]) {
+  const root = new T.Group()
+  const shMap = chickShadowTexture()
+
+  const configs: {
+    id: 'leo' | 'bea'
+    variant: number
+    x: number
+    z: number
+    yOff: number
+    yaw: number
+    phase: number
+    wander: number
+  }[] = [
+    { id: 'leo', variant: 1, x: 5.82, z: -9.66, yOff: 0, yaw: 0.36, phase: 0.0, wander: 0.09 },
+    { id: 'bea', variant: 0, x: 6.56, z: -9.92, yOff: 0.075, yaw: -0.22, phase: 1.9, wander: 0.06 },
+  ]
+
+  const actors = configs.map((cfg) => {
+    const parts = extraAnimal('pulcino', cfg.variant)
+    const gy = ground(cfg.x, cfg.z) + cfg.yOff
+    const scale = 0.78
+    parts.root.scale.setScalar(scale)
+    parts.root.position.set(cfg.x, gy, cfg.z)
+    parts.root.rotation.y = cfg.yaw
+    root.add(parts.root)
+
+    const sh = new T.Mesh(
+      new T.PlaneGeometry(0.68, 0.68),
+      new T.MeshBasicMaterial({
+        map: shMap,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.48,
+      }),
+    )
+    sh.rotation.x = -pi / 2
+    sh.position.set(cfg.x, gy + 0.04, cfg.z)
+    root.add(sh)
+
+    const proxy = makeHitProxy(0.48, cfg.x, gy + 0.36, cfg.z, { kind: 'chick', id: cfg.id })
+    root.add(proxy)
+    hitTargets.push(proxy)
+
+    return {
+      ...cfg,
+      ...parts,
+      homeY: gy,
+      scale,
+      shadow: sh,
+      proxy,
+      boost: 0,
+      pos: [cfg.x, gy, cfg.z] as XYZ,
+    }
+  })
+
+  return {
+    group: root,
+    boost(id: 'leo' | 'bea'): XYZ | null {
+      const a = actors.find((item) => item.id === id)
+      if (!a) return null
+      a.boost = 1.0
+      return [a.pos[0], a.pos[1], a.pos[2]]
+    },
+    getChickPositions(): { leo: XYZ; bea: XYZ } {
+      return {
+        leo: actors[0].pos,
+        bea: actors[1].pos,
+      }
+    },
+    update(t: number, dt: number) {
+      for (const a of actors) {
+        if (t === 0) {
+          a.boost = 0
+          a.pos[0] = a.x
+          a.pos[1] = a.homeY
+          a.pos[2] = a.z
+          a.root.position.set(a.x, a.homeY, a.z)
+          a.root.rotation.set(0, a.yaw, 0)
+          a.head.rotation.set(0, 0, 0)
+          a.tail.rotation.set(0, 0, 0)
+          a.wings.forEach((w) => w.rotation.set(0, 0, 0))
+          a.shadow.position.set(a.x, a.homeY + 0.04, a.z)
+          a.shadow.scale.setScalar(1)
+          a.proxy.position.set(a.x, a.homeY + 0.36, a.z)
+          continue
+        }
+
+        a.boost = Math.max(0, a.boost - dt * 1.4)
+        const s = t * 0.42 + a.phase
+        const ox = sin(s) * a.wander
+        const oz = cos(s * 0.8 + a.phase) * a.wander * 0.8
+        const cx = a.x + ox
+        const cz = a.z + oz
+        const gy = ground(cx, cz) + a.yOff
+
+        // Subtle rhythmic mini-hop plus joyful hop boost when tapped
+        const idleHop = Math.pow(Math.max(0, sin(t * 2.1 + a.phase * 1.7)), 6) * 0.1
+        const boostHop = sin(a.boost * pi) * 0.34
+        const cy = gy + idleHop + boostHop
+
+        a.pos[0] = cx
+        a.pos[1] = cy
+        a.pos[2] = cz
+        a.root.position.set(cx, cy, cz)
+
+        // Gentle turning glance toward each other / camera
+        a.root.rotation.y = a.yaw + sin(t * 0.65 + a.phase) * 0.24
+        a.root.rotation.z = sin(t * 2.2 + a.phase) * (0.04 + a.boost * 0.06)
+
+        // Cute alternating head-pecking dip and glance
+        const peckWave = Math.pow(Math.max(0, sin(t * 0.85 + a.phase * 2.1)), 10)
+        a.head.rotation.x = peckWave * 0.48 + sin(t * 2.6 + a.phase) * 0.05
+        a.head.rotation.y = sin(t * 1.2 + a.phase * 1.3) * 0.22
+        a.tail.rotation.y = sin(t * 5.2 + a.phase) * 0.18
+
+        // Happy wing flutter (stronger during mini-hops or after tapping)
+        const flapAmp = 0.08 + idleHop * 2.8 + a.boost * 0.72
+        const flapFreq = 12 + a.boost * 24
+        a.wings.forEach((w, j) => {
+          w.rotation.z = (j ? 1 : -1) * Math.abs(sin(t * flapFreq + a.phase)) * flapAmp
+        })
+
+        const shScale = clamp(1 - (idleHop + boostHop) * 0.65, 0.58, 1)
+        a.shadow.position.set(cx, gy + 0.04, cz)
+        a.shadow.scale.setScalar(shScale)
+        a.proxy.position.set(cx, cy + 0.36, cz)
+      }
+    },
+  }
+}
+
 export function createExpansions() {
   const group = new T.Group()
   const hitTargets: T.Object3D[] = []
@@ -715,8 +861,17 @@ export function createExpansions() {
   const terrace = buildSunflowerTerraceAndHoneyScrew(hitTargets)
   const snowChute = buildWinterSnowChute()
   const notes = buildBeaNotes(hitTargets)
+  const chicks = buildCabinChicks(hitTargets)
 
-  group.add(cave.group, plateau.group, lagoon.group, terrace.group, snowChute.group, notes.group)
+  group.add(
+    cave.group,
+    plateau.group,
+    lagoon.group,
+    terrace.group,
+    snowChute.group,
+    notes.group,
+    chicks.group,
+  )
 
   function update(
     t: number,
@@ -731,11 +886,20 @@ export function createExpansions() {
     terrace.update(t, dt)
     snowChute.update(t, seasonWeights.w)
     notes.update(t, moodVal)
+    chicks.update(t, dt)
   }
 
-  function trigger(kind: 'dandelion' | 'contraption', id: string, idx: number, t: number): XYZ | null {
+  function trigger(
+    kind: 'dandelion' | 'contraption' | 'chick',
+    id: string,
+    idx: number,
+    t: number,
+  ): XYZ | null {
     if (kind === 'dandelion') {
       return plateau.blowDandelion(idx, t)
+    }
+    if (kind === 'chick') {
+      return chicks.boost(id as 'leo' | 'bea')
     }
     if (id === 'xilofono') cave.boost()
     else if (id === 'teleferica') plateau.boost()
@@ -744,5 +908,12 @@ export function createExpansions() {
     return null
   }
 
-  return { group, hitTargets, update, trigger, getNotePos: notes.getNotePos }
+  return {
+    group,
+    hitTargets,
+    update,
+    trigger,
+    getNotePos: notes.getNotePos,
+    getChickPositions: chicks.getChickPositions,
+  }
 }

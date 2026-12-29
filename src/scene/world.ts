@@ -408,6 +408,14 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       if (meta.id === 'teleferica') windBurst = Math.max(windBurst, 0.85)
       return true
     }
+    if (meta.kind === 'chick') {
+      const pos = expansions.trigger('chick', meta.id, -1, t)
+      if (pos) {
+        attractPos.set(pos[0], pos[1] + 0.65, pos[2])
+        attractStrength = Math.max(attractStrength, 0.7)
+      }
+      return true
+    }
     return false
   }
 
@@ -792,6 +800,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     setAmbientAttract,
     triggerHit,
     getNotePos: expansions.getNotePos,
+    getChickPositions: expansions.getChickPositions,
   }
 }
 export type World = ReturnType<typeof createWorld>

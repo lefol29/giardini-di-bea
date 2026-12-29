@@ -125,7 +125,7 @@ export const landmarkGuide: Record<
     title: 'La baita e l’orto',
     subtitle: 'Rifugio del guardiaparco',
     place: 'Colle del ciliegio',
-    note: 'Oltre il ponte di legno si nasconde un orto con zucche, ciliegi in fiore, un piccolo pontile e il camino che fuma piano.',
+    note: 'Oltre il ponte di legno si nasconde un orto con zucche, ciliegi in fiore, i due pulcini Leo e Bea, un piccolo pontile e il camino che fuma piano.',
     pos: [7.6, 2.25, -11.2],
     angle: -0.44,
     size: 5.4,
@@ -292,7 +292,7 @@ export const journeyChapters: JourneyChapter[] = [
   },
   {
     title: 'La baita e l’orto sul colle',
-    caption: 'Dietro il ponte fuma il camino tra ciliegi in fiore, zucche e un piccolo pontile.',
+    caption: 'Dietro il ponte fuma il camino tra ciliegi in fiore, zucche e i due pulcini Leo e Bea sul prato.',
     pos: [2.5, 4.4, -6.1],
     look: [7.8, 2.35, -11.3],
   },

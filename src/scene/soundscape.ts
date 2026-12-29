@@ -209,3 +209,29 @@ export function playXylophoneCascade(pan = 0) {
   window.setTimeout(() => playWoodKnock(start + 4, pan + 0.12), 220)
   noteCursor = (start + 3) % scale.length
 }
+
+export function playChickChirp(high = false, pan = 0) {
+  const c = getCtx()
+  if (!c) return
+  const chirp = (offset: number, startHz: number, endHz: number) => {
+    const t0 = c.currentTime + offset
+    const osc = c.createOscillator()
+    const gain = c.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(startHz, t0)
+    osc.frequency.exponentialRampToValueAtTime(endHz, t0 + 0.055)
+    osc.frequency.exponentialRampToValueAtTime(endHz * 0.92, t0 + 0.09)
+    gain.gain.setValueAtTime(0.0001, t0)
+    gain.gain.linearRampToValueAtTime(0.085, t0 + 0.014)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.095)
+    osc.connect(gain)
+    connectOut(c, gain, pan)
+    osc.start(t0)
+    osc.stop(t0 + 0.11)
+  }
+  const base = high ? 1560 : 1380
+  const peak = high ? 2040 : 1780
+  chirp(0, base, peak)
+  chirp(0.115, base * 1.06, peak * 1.05)
+}
+
