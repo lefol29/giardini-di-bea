@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { applyLight } from './exposure'
 import { animal } from './animals'
-import { species, type FocusId, type Mood, type Species } from '../guide'
+import { species, type FocusId, type Mood, type Season, type Species } from '../guide'
 import { ground, landscape, river, width } from './landscape'
-import { alpine, stream, pollen, petals } from './atmosphere'
+import { alpine, stream, pollen, petals, dandelionSeeds } from './atmosphere'
 import { createContraptions } from './contraptions'
+import { createExpansions, type HitMeta } from './expansions'
 import { Batch, lights, type XYZ, pi, sin, cos, clamp } from './model'
 
 function shadowTexture() {
@@ -62,8 +63,12 @@ const C_TERRAIN_GOLD = new T.Color('#ffe3bf')
 const C_TERRAIN_NIGHT = new T.Color('#6679a8')
 const C_PEAKS_GOLD = new T.Color('#ffd8b6')
 const C_PEAKS_NIGHT = new T.Color('#7687b5')
+const C_PEAKS_AUT = new T.Color('#e8be92')
+const C_PEAKS_WIN = new T.Color('#cfe4f8')
 const C_FAR_GOLD = new T.Color('#ffdfb8')
 const C_FAR_NIGHT = new T.Color('#5b6d9c')
+const C_FAR_AUT = new T.Color('#f0bc88')
+const C_FAR_WIN = new T.Color('#c8dff2')
 const C_FALLS_GOLD = new T.Color('#ffefd6')
 const C_FALLS_NIGHT = new T.Color('#8caad8')
 const C_CLOUDS_GOLD = new T.Color('#ffd1a8')
@@ -83,21 +88,50 @@ const C_RIM_NIGHT = new T.Color('#ffba78')
 const C_FOG_MORN = new T.Color('#d8edeb')
 const C_FOG_GOLD = new T.Color('#f4cfa4')
 const C_FOG_NIGHT = new T.Color('#334369')
+const C_FOG_AUT = new T.Color('#ead4be')
+const C_FOG_WIN = new T.Color('#dce9f5')
 
 function blend3(out: T.Color, a: T.Color, b: T.Color, c: T.Color, tGold: number, tNight: number) {
   out.copy(a).lerp(b, tGold).lerp(c, tNight)
 }
 
+function seasonTargetVec(season: Season, out: T.Vector4) {
+  if (season === 'primavera') out.set(1, 0, 0, 0)
+  else if (season === 'estate') out.set(0, 1, 0, 0)
+  else if (season === 'autunno') out.set(0, 0, 1, 0)
+  else out.set(0, 0, 0, 1)
+}
+
 export function createWorld(portrait: boolean, baked: Uint8Array) {
   const group = new T.Group()
-  const { sky, clouds, peaks, far, birds, skyMood } = alpine()
+  const { sky, clouds, peaks, far, birds, skyMood, skySeason } = alpine()
   const [main, meadow] = landscape(portrait)
-  const { water, falls, rings, foam, flecks, time, waterMood } = stream()
+  const { water, falls, rings, foam, flecks, time, waterMood, waterSeason } = stream()
   const contraptions = createContraptions()
-  applyLight([main, meadow], baked)
+  const expansions = createExpansions()
+  const terrainUniforms = applyLight([main, meadow], baked)
   const [sun, hemi, rim] = lights(20, 2048)
   const dust = pollen()
   const blossomPetals = petals()
+  const seedCloud = dandelionSeeds()
+
+  // Pre-allocated pool of 4 interactive water ripples
+  const pokeRipples = Array.from({ length: 4 }, () => {
+    const mat = new T.MeshBasicMaterial({
+      color: '#ecffff',
+      transparent: true,
+      opacity: 0,
+      side: T.DoubleSide,
+      depthWrite: false,
+    })
+    const m = new T.Mesh(new T.RingGeometry(0.18, 0.25, 32), mat)
+    m.rotation.x = -pi / 2
+    m.visible = false
+    group.add(m)
+    return { mesh: m, mat, start: -999 }
+  })
+  let rippleCursor = 0
+
   group.add(
     sun,
     hemi,
@@ -115,8 +149,10 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     ...foam,
     flecks,
     contraptions.group,
+    expansions.group,
     dust,
     blossomPetals,
+    seedCloud.points,
   )
   // Keep clouds on Layer 0 so they drift continuously without invalidating the Layer 1 cache
   for (const item of [sky, peaks, far, main, meadow, falls]) item.layers.set(1)
@@ -310,16 +346,70 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   let lastBearWander = 0
   let moodVal = 0
   let appliedMood = -1
-  let moodVersion = 0
+  let cacheVersion = 0
+  const seasonVec = new T.Vector4(1, 0, 0, 0)
+  const targetSeasonVec = new T.Vector4(1, 0, 0, 0)
+  const appliedSeasonVec = new T.Vector4(-1, 0, 0, 0)
 
-  const mainMat = main.material as T.MeshBasicMaterial
-  const meadowMat = meadow.material as T.MeshBasicMaterial
+  let windBurst = 0
+  const attractPos = new T.Vector3(0, 1.5, 0)
+  let attractStrength = 0
+  const waterPoke = { x: 0, z: 0, strength: 0 }
+  const tmpColorA = new T.Color()
+
   const peaksMat = peaks.material as T.MeshBasicMaterial
   const farMat = far.material as T.MeshLambertMaterial
   const fallsMat = falls.material as T.MeshBasicMaterial
   const cloudsMat = clouds.material as T.MeshBasicMaterial
   const flecksMat = flecks.material as T.MeshBasicMaterial
   const foamMats = foam.map((p) => p.material as T.MeshBasicMaterial)
+  const hitTargets = [...contraptions.hitTargets, ...expansions.hitTargets]
+
+  function pokeWater(x: number, z: number, t: number) {
+    const slot = pokeRipples[rippleCursor % pokeRipples.length]
+    rippleCursor++
+    slot.mesh.position.set(x, 0.032, z)
+    slot.mesh.scale.setScalar(1)
+    slot.mesh.visible = true
+    slot.mat.opacity = 0.85
+    slot.start = t
+    waterPoke.x = x
+    waterPoke.z = z
+    waterPoke.strength = 1.0
+    attractPos.set(x, 1.1, z)
+    attractStrength = Math.max(attractStrength, 0.65)
+  }
+
+  function pokeMeadow(x: number, y: number, z: number) {
+    attractPos.set(x, y + 0.7, z)
+    attractStrength = 1.0
+  }
+
+  function setAmbientAttract(x: number, y: number, z: number, strength: number) {
+    attractPos.set(x, y, z)
+    attractStrength = Math.max(attractStrength, strength)
+  }
+
+  function triggerHit(meta: HitMeta, t: number) {
+    if (meta.kind === 'dandelion') {
+      const origin = expansions.trigger('dandelion', '', meta.idx, t)
+      if (origin) {
+        seedCloud.burst(origin[0], origin[1], origin[2], t)
+        windBurst = 1.0
+        attractPos.set(origin[0], origin[1] + 0.5, origin[2])
+        attractStrength = Math.max(attractStrength, 0.85)
+        return true
+      }
+      return false
+    }
+    if (meta.kind === 'contraption') {
+      contraptions.trigger(meta.id)
+      expansions.trigger('contraption', meta.id, -1, t)
+      if (meta.id === 'teleferica') windBurst = Math.max(windBurst, 0.85)
+      return true
+    }
+    return false
+  }
 
   function update(
     t: number,
@@ -327,6 +417,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     pixels: number,
     dt = 0.016,
     mood: Mood = 'mattina',
+    season: Season = 'primavera',
     fog?: T.Fog | T.FogExp2 | null,
   ) {
     const stepDt = t === 0 ? 0 : clamp(dt, 0, 0.05)
@@ -338,19 +429,52 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       if (Math.abs(moodVal - targetMood) <= 0.002) moodVal = targetMood
     }
 
-    if (moodVal !== appliedMood) {
+    seasonTargetVec(season, targetSeasonVec)
+    const distToTarget =
+      (seasonVec.x - targetSeasonVec.x) ** 2 +
+      (seasonVec.y - targetSeasonVec.y) ** 2 +
+      (seasonVec.z - targetSeasonVec.z) ** 2 +
+      (seasonVec.w - targetSeasonVec.w) ** 2
+    if (t === 0 || dt > 0.27) {
+      seasonVec.copy(targetSeasonVec)
+    } else if (distToTarget > 0.00001) {
+      seasonVec.lerp(targetSeasonVec, clamp(stepDt * 3.2, 0, 1))
+      const after =
+        (seasonVec.x - targetSeasonVec.x) ** 2 +
+        (seasonVec.y - targetSeasonVec.y) ** 2 +
+        (seasonVec.z - targetSeasonVec.z) ** 2 +
+        (seasonVec.w - targetSeasonVec.w) ** 2
+      if (after <= 0.00004) seasonVec.copy(targetSeasonVec)
+    }
+
+    const moodDirty = moodVal !== appliedMood
+    const seasonDirty =
+      (seasonVec.x - appliedSeasonVec.x) ** 2 +
+        (seasonVec.y - appliedSeasonVec.y) ** 2 +
+        (seasonVec.z - appliedSeasonVec.z) ** 2 +
+        (seasonVec.w - appliedSeasonVec.w) ** 2 >
+      0.00001
+    if (moodDirty || seasonDirty) {
       appliedMood = moodVal
-      moodVersion++
+      appliedSeasonVec.copy(seasonVec)
+      cacheVersion++
       const tGold = clamp(moodVal, 0, 1)
       const tNight = clamp(moodVal - 1, 0, 1)
       skyMood.value = moodVal
+      skySeason.value.copy(seasonVec)
       waterMood.value = moodVal
+      waterSeason.value.copy(seasonVec)
       dust.material.uniforms.mood.value = moodVal
+      terrainUniforms.seasonWeights.value.copy(seasonVec)
+      blossomPetals.material.uniforms.seasonWeights.value.copy(seasonVec)
 
-      blend3(mainMat.color, C_WHITE, C_TERRAIN_GOLD, C_TERRAIN_NIGHT, tGold, tNight)
-      blend3(meadowMat.color, C_WHITE, C_TERRAIN_GOLD, C_TERRAIN_NIGHT, tGold, tNight)
-      blend3(peaksMat.color, C_WHITE, C_PEAKS_GOLD, C_PEAKS_NIGHT, tGold, tNight)
-      blend3(farMat.color, C_WHITE, C_FAR_GOLD, C_FAR_NIGHT, tGold, tNight)
+      blend3(terrainUniforms.moodTint.value, C_WHITE, C_TERRAIN_GOLD, C_TERRAIN_NIGHT, tGold, tNight)
+
+      blend3(tmpColorA, C_WHITE, C_PEAKS_AUT, C_PEAKS_WIN, seasonVec.z, seasonVec.w)
+      blend3(peaksMat.color, tmpColorA, C_PEAKS_GOLD, C_PEAKS_NIGHT, tGold, tNight)
+      blend3(tmpColorA, C_WHITE, C_FAR_AUT, C_FAR_WIN, seasonVec.z, seasonVec.w)
+      blend3(farMat.color, tmpColorA, C_FAR_GOLD, C_FAR_NIGHT, tGold, tNight)
+
       blend3(fallsMat.color, C_WHITE, C_FALLS_GOLD, C_FALLS_NIGHT, tGold, tNight)
       blend3(cloudsMat.color, C_WHITE, C_CLOUDS_GOLD, C_CLOUDS_NIGHT, tGold, tNight)
       blend3(flecksMat.color, C_WHITE, C_FALLS_GOLD, C_FALLS_NIGHT, tGold, tNight)
@@ -364,15 +488,46 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       blend3(rim.color, C_RIM_MORN, C_RIM_GOLD, C_RIM_NIGHT, tGold, tNight)
       rim.intensity = 1.25 + tGold * 0.2 - tNight * 0.55
 
-      if (fog) blend3(fog.color, C_FOG_MORN, C_FOG_GOLD, C_FOG_NIGHT, tGold, tNight)
+      blend3(tmpColorA, C_FOG_MORN, C_FOG_AUT, C_FOG_WIN, seasonVec.z, seasonVec.w)
+      blend3(terrainUniforms.fogColor.value, tmpColorA, C_FOG_GOLD, C_FOG_NIGHT, tGold, tNight)
+      if (fog) fog.color.copy(terrainUniforms.fogColor.value)
+    }
+
+    // Decay transient interactive effects
+    if (stepDt > 0) {
+      windBurst *= Math.exp(-stepDt * 0.42)
+      if (windBurst < 0.005) windBurst = 0
+      attractStrength *= Math.exp(-stepDt * 0.36)
+      if (attractStrength < 0.005) attractStrength = 0
+      waterPoke.strength *= Math.exp(-stepDt * 0.65)
+      if (waterPoke.strength < 0.01) waterPoke.strength = 0
+    }
+
+    // Update interactive water ripples pool
+    for (const r of pokeRipples) {
+      if (!r.mesh.visible) continue
+      const age = t - r.start
+      if (age < 0 || age > 1.35) {
+        r.mesh.visible = false
+      } else {
+        const f = age / 1.35
+        r.mesh.scale.setScalar(1 + f * 4.8)
+        r.mat.opacity = (1 - f) * 0.82
+      }
     }
 
     dust.material.uniforms.time.value = t
     dust.material.uniforms.pixels.value = pixels
+    dust.material.uniforms.attractPos.value.copy(attractPos)
+    dust.material.uniforms.attractStrength.value = attractStrength
     blossomPetals.material.uniforms.time.value = t
     blossomPetals.material.uniforms.pixels.value = pixels
+    blossomPetals.material.uniforms.wind.value = windBurst
+    seedCloud.points.material.uniforms.time.value = t
+    seedCloud.points.material.uniforms.pixels.value = pixels
     time.value = t
-    contraptions.update(t, moodVal)
+    contraptions.update(t, moodVal, stepDt, windBurst, attractPos, attractStrength)
+    expansions.update(t, stepDt, moodVal, seasonVec, windBurst)
 
     // Drifting clouds (Layer 0, zero Layer 1 cache invalidation) & alpine birds
     clouds.position.x = sin(t * 0.032) * 14
@@ -574,20 +729,33 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       b.wings.forEach((wing, j) => (wing.rotation.z = (j ? 1 : -1) * 0.56 * sin(t * 38 + idx * 1.7)))
     }
 
-    // Schooling koi, goldfish & aqua-teal trout staying safely within riverbanks
+    // Schooling koi, goldfish & aqua-teal trout staying safely within riverbanks (and drawn to tapped ripples)
     for (const sf of schoolFish) {
       const a = t * sf.speed + sf.phase
       const z = sf.cz + sin(a) * sf.rz
       const lim = Math.max(0.4, width(z) - 0.95)
-      const x = river(z) + clamp(sf.offset + cos(a) * sf.rx, -lim, lim)
+      let x = river(z) + clamp(sf.offset + cos(a) * sf.rx, -lim, lim)
+      let targetZ = z
+      if (waterPoke.strength > 0.05) {
+        const dPoke = Math.hypot(x - waterPoke.x, z - waterPoke.z)
+        const pull = clamp(1 - dPoke / 6.5, 0, 1) * waterPoke.strength * 0.55
+        if (pull > 0.02) {
+          targetZ = z + (waterPoke.z - z) * pull
+          const pLim = Math.max(0.4, width(targetZ) - 0.85)
+          x = river(targetZ) + clamp(x + (waterPoke.x - x) * pull - river(targetZ), -pLim, pLim)
+        }
+      }
       const na = a + 0.05 * Math.sign(sf.speed)
       const nz = sf.cz + sin(na) * sf.rz
       const nLim = Math.max(0.4, width(nz) - 0.95)
       const nx = river(nz) + clamp(sf.offset + cos(na) * sf.rx, -nLim, nLim)
-      sf.root.position.set(x, sf.y + sin(t * 2.4 + sf.phase) * 0.04, z)
-      sf.root.rotation.y = Math.atan2(nx - x, nz - z)
-      sf.tail.rotation.y = sin(t * 6.5 + sf.phase) * 0.22
-      sf.shadow.position.set(x, 0.016, z)
+      sf.root.position.set(x, sf.y + sin(t * 2.4 + sf.phase) * 0.04, targetZ)
+      sf.root.rotation.y =
+        waterPoke.strength > 0.2
+          ? Math.atan2(waterPoke.x - x, waterPoke.z - targetZ)
+          : Math.atan2(nx - x, nz - z)
+      sf.tail.rotation.y = sin(t * (6.5 + waterPoke.strength * 3.5) + sf.phase) * 0.22
+      sf.shadow.position.set(x, 0.016, targetZ)
     }
 
     // Baby frog hopping between its 2 lily pads
@@ -610,10 +778,21 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       hopperShadow.scale.setScalar((1 - hc.arcY * 0.45) * 1.4)
     }
 
-    return moodVersion
+    return cacheVersion
   }
 
-  return { group, update, actors, sun }
+  return {
+    group,
+    update,
+    actors,
+    sun,
+    hitTargets,
+    pokeWater,
+    pokeMeadow,
+    setAmbientAttract,
+    triggerHit,
+    getNotePos: expansions.getNotePos,
+  }
 }
 export type World = ReturnType<typeof createWorld>
 export const start: XYZ = [0, 8.4, 25.5]

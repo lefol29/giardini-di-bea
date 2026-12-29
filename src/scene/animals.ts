@@ -270,3 +270,192 @@ export function animal(id: Species, variant = 0) {
     }
   return { root, head, tail, wings }
 }
+
+export type ExtraAnimalKind = 'lontra' | 'coniglio' | 'tartaruga' | 'martin' | 'riccio'
+
+function buildOtter(b: Batch, h: Batch, t: Batch) {
+  const fur = '#7c4d35'
+  const belly = '#f5dfc4'
+  // Sleek low-poly body
+  b.ball(fur, [0, 0.36, -0.05], [0.42, 0.34, 0.68], [0.1, 0, 0], 2, 0.25)
+  b.ball(belly, [0, 0.31, 0.12], [0.31, 0.25, 0.5], [0.1, 0, 0], 1)
+  // Cute tiny paws
+  for (const s of sides) {
+    b.ball('#593424', [s * 0.28, 0.14, 0.36], [0.11, 0.08, 0.16], [0, s * 0.2, 0], 1)
+    b.ball('#593424', [s * 0.31, 0.14, -0.34], [0.12, 0.08, 0.17], [0, -s * 0.2, 0], 1)
+  }
+  // Tapered swimming tail
+  t.stick(fur, [0, 0.26, -0.58], [0, 0.18, -1.28], 0.2, 0.05, 7)
+  // Round cute head + tiny ears + cream cheeks
+  h.ball(fur, [0, 0, 0], [0.38, 0.33, 0.36], undefined, 2, 0.22)
+  for (const s of sides) {
+    h.ball(fur, [s * 0.32, 0.22, -0.04], [0.11, 0.11, 0.08], undefined, 1)
+    h.ball(belly, [s * 0.18, -0.1, 0.25], [0.18, 0.14, 0.15], undefined, 1)
+    h.ball(blush, [s * 0.28, -0.07, 0.28], [0.06, 0.032, 0.02], [0, s * 0.45, 0], 0)
+  }
+  eyes(h, 0.17, 0.06, 0.3, 0.058)
+  h.ball(black, [0, -0.03, 0.38], [0.075, 0.05, 0.05], undefined, 1)
+  smile(h, 0, -0.12, 0.37, 0.085, 0.035, 0.012)
+  return 0.62
+}
+
+function buildBunny(b: Batch, h: Batch, t: Batch, variant = 0) {
+  const fur = variant === 0 ? '#e8caa6' : '#eae4dc'
+  const innerEar = '#f7a6b4'
+  // Plump seated body
+  b.ball(fur, [0, 0.36, -0.04], [0.42, 0.42, 0.45], undefined, 2, 0.22)
+  b.ball('#fff8ee', [0, 0.34, 0.2], [0.29, 0.3, 0.22], undefined, 1)
+  for (const s of sides) {
+    b.ball(fur, [s * 0.27, 0.11, 0.26], [0.13, 0.085, 0.19], [0, s * 0.2, 0], 1)
+    b.ball(fur, [s * 0.24, 0.28, 0.24], [0.1, 0.1, 0.12], undefined, 1)
+  }
+  // Fluffy white pom-pom tail
+  t.ball('#fffdf8', [0, 0.26, -0.46], [0.18, 0.18, 0.18], undefined, 1)
+  // Head + tall ears
+  h.ball(fur, [0, 0, 0], [0.36, 0.33, 0.34], undefined, 2, 0.18)
+  for (const s of sides) {
+    const tilt = variant === 0 ? -s * 0.16 : -s * 0.28
+    h.ball(fur, [s * 0.16, 0.49, -0.04], [0.1, 0.33, 0.068], [0.1, 0, tilt], 1)
+    h.ball(innerEar, [s * 0.16, 0.48, 0.015], [0.058, 0.24, 0.032], [0.1, 0, tilt], 1)
+    h.ball(blush, [s * 0.26, -0.08, 0.25], [0.065, 0.038, 0.022], [0, s * 0.42, 0], 0)
+  }
+  eyes(h, 0.165, 0.04, 0.29, 0.058)
+  h.ball(innerEar, [0, -0.03, 0.345], [0.055, 0.042, 0.038], undefined, 1)
+  smile(h, 0, -0.1, 0.335, 0.075, 0.03, 0.01)
+  return 0.78
+}
+
+function buildTurtle(b: Batch, h: Batch) {
+  const shell = '#447d3b'
+  const ridge = '#6db048'
+  const rim = '#d9ba73'
+  const skin = '#8cc44b'
+  // Domed emerald-olive shell
+  b.ball(rim, [0, 0.16, 0], [0.5, 0.12, 0.58], undefined, 1)
+  b.ball(shell, [0, 0.28, -0.02], [0.46, 0.29, 0.54], undefined, 1, 0.28)
+  // Lighter geometric scutes on top
+  b.ball(ridge, [0, 0.51, -0.02], [0.22, 0.1, 0.26], undefined, 0)
+  for (const s of sides) {
+    b.ball(ridge, [s * 0.22, 0.41, 0.16], [0.14, 0.08, 0.14], [0.2, 0, -s * 0.4], 0)
+    b.ball(ridge, [s * 0.22, 0.41, -0.2], [0.14, 0.08, 0.14], [-0.2, 0, -s * 0.4], 0)
+    // 4 cute paddler legs
+    b.ball(skin, [s * 0.43, 0.1, 0.28], [0.15, 0.075, 0.11], [0, -s * 0.45, 0], 1)
+    b.ball(skin, [s * 0.42, 0.1, -0.28], [0.14, 0.075, 0.11], [0, s * 0.45, 0], 1)
+  }
+  b.ball(skin, [0, 0.1, -0.58], [0.06, 0.05, 0.12], undefined, 0)
+  // Cute rounded head reaching forward
+  h.ball(skin, [0, 0, 0.62], [0.21, 0.19, 0.24], undefined, 2)
+  eyes(h, 0.11, 0.05, 0.78, 0.052)
+  for (const s of sides) {
+    h.ball(blush, [s * 0.15, -0.04, 0.76], [0.042, 0.025, 0.02], [0, s * 0.4, 0], 0)
+  }
+  smile(h, 0, -0.06, 0.85, 0.075, 0.028, 0.01)
+  return 0.24
+}
+
+function buildKingfisher(b: Batch, h: Batch) {
+  const cobalt = '#1598d8'
+  const aqua = '#28b8eb'
+  const orange = '#f47c24'
+  // Plump sleek turquoise body + fiery orange chest
+  b.ball(cobalt, [0, 0.22, -0.04], [0.22, 0.22, 0.3], [0.15, 0, 0], 2, 0.22)
+  b.ball(orange, [0, 0.19, 0.11], [0.18, 0.17, 0.18], undefined, 1)
+  b.box(cobalt, [0, 0.18, -0.34], [0.12, 0.045, 0.24], [0.22, 0, 0])
+  // Head + crest + cream cheek patch + long sleek dark beak
+  h.ball(aqua, [0, 0, 0.06], [0.19, 0.18, 0.21], undefined, 2)
+  h.ball(cobalt, [0, 0.12, -0.04], [0.12, 0.1, 0.18], [0.35, 0, 0], 1)
+  for (const s of sides) {
+    h.ball('#fff4db', [s * 0.13, -0.05, 0.12], [0.06, 0.05, 0.08], undefined, 0)
+    h.ball('#1d1219', [s * 0.115, 0.04, 0.21], [0.036, 0.036, 0.03], undefined, 1)
+  }
+  h.tube('#2e3342', [0, -0.01, 0.42], 0.01, 0.045, 0.38, 6, [pi / 2, 0, 0])
+  return 0.42
+}
+
+function buildHedgehog(b: Batch, h: Batch) {
+  const quills = '#694026'
+  const tip = '#d9b686'
+  const cream = '#f6dfb8'
+  // Plump cream belly + spiky chestnut dome
+  b.ball(cream, [0, 0.23, 0.08], [0.34, 0.24, 0.4], undefined, 1)
+  b.ball(quills, [0, 0.31, -0.06], [0.41, 0.34, 0.44], undefined, 1, 0.25)
+  // Low-poly angled spine cones on the back
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * pi * 2
+    const r = 0.26 + (i % 2) * 0.1
+    const sx = cos(a) * r * 0.85
+    const sz = -0.06 + sin(a) * r * 0.9
+    const sy = 0.56 - (i % 2) * 0.08
+    b.tube(
+      i % 2 === 0 ? tip : '#9e6c45',
+      [sx, sy, sz],
+      0.012,
+      0.065,
+      0.22,
+      5,
+      [-0.45 + sin(a) * 0.4, 0, -cos(a) * 0.45],
+    )
+  }
+  for (const s of sides) {
+    b.ball('#593424', [s * 0.22, 0.07, 0.26], [0.08, 0.06, 0.1], undefined, 0)
+    b.ball('#593424', [s * 0.24, 0.07, -0.22], [0.08, 0.06, 0.1], undefined, 0)
+  }
+  // Cute cone-snout face
+  h.ball(cream, [0, 0, 0.38], [0.22, 0.19, 0.25], undefined, 2)
+  h.ball(quills, [0, 0.12, 0.3], [0.16, 0.12, 0.16], undefined, 1)
+  for (const s of sides) {
+    h.ball(cream, [s * 0.19, 0.11, 0.28], [0.065, 0.07, 0.04], undefined, 0)
+    h.ball(blush, [s * 0.18, -0.04, 0.52], [0.05, 0.03, 0.02], [0, s * 0.45, 0], 0)
+  }
+  eyes(h, 0.115, 0.04, 0.55, 0.044)
+  h.ball(black, [0, -0.01, 0.63], [0.055, 0.042, 0.042], undefined, 1)
+  smile(h, 0, -0.08, 0.59, 0.065, 0.025, 0.01)
+  return 0.22
+}
+
+export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
+  const root = new T.Group()
+  const b = new Batch(),
+    h = new Batch(),
+    t = new Batch()
+  let headY = 0.5
+  if (kind === 'lontra') headY = buildOtter(b, h, t)
+  else if (kind === 'coniglio') headY = buildBunny(b, h, t, variant)
+  else if (kind === 'tartaruga') headY = buildTurtle(b, h)
+  else if (kind === 'martin') headY = buildKingfisher(b, h)
+  else headY = buildHedgehog(b, h)
+
+  const body = b.mesh(),
+    head = h.mesh(),
+    tail = t.vertex.length ? t.mesh() : new T.Group()
+  head.position.y = headY
+  root.add(body, head, tail)
+
+  const wings: T.Mesh[] = []
+  if (kind === 'martin') {
+    for (const s of sides) {
+      const wb = new Batch()
+      wb.tri(
+        [0, 0, 0.12],
+        [s * 0.42, 0.05, 0.06],
+        [s * 0.34, 0.0, -0.14],
+        '#1598d8',
+        '#28b8eb',
+        '#0c689e',
+      )
+      wb.tri(
+        [0, 0, 0.12],
+        [s * 0.34, 0.0, -0.14],
+        [0, -0.02, -0.1],
+        '#1598d8',
+        '#0c689e',
+        '#0e7bb5',
+      )
+      const w = wb.mesh()
+      w.position.set(s * 0.14, 0.28, -0.02)
+      wings.push(w)
+      root.add(w)
+    }
+  }
+  return { root, head, tail, wings }
+}

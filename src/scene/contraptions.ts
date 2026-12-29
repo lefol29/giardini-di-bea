@@ -233,17 +233,33 @@ function buildWestWaterwheel() {
     root.add(dm)
   }
 
+  let wheelAngle = 0
+  let boostEnergy = 0
+  let applePhase = 0.0
+  let lastT = 0
+
   return {
     group: root,
+    boost() {
+      boostEnergy = 1.0
+      applePhase = 0.14
+    },
     update(t: number) {
+      const dt = t === 0 ? 0 : clamp(t - lastT, 0, 0.05)
+      lastT = t
+      boostEnergy = Math.max(0, boostEnergy - dt * 0.75)
+
       // Bottom paddles push downstream (+X)
-      wheel.rotation.z = t * 1.85
+      wheelAngle += dt * (1.85 + boostEnergy * 4.2)
+      wheel.rotation.z = t === 0 ? 0 : wheelAngle
       for (const [i, f] of wheelFoam.entries()) {
-        const s = 0.72 + 0.42 * absSin(t * 4.2 + i * 1.6)
+        const s = 0.72 + 0.42 * absSin(t * 4.2 + i * 1.6) + boostEnergy * 0.25
         f.scale.set(s, s * 0.85, s)
       }
 
-      const p = (t % 6) / 6
+      if (t === 0) applePhase = 0
+      else applePhase = (applePhase + dt * (1 / 6) * (1 + boostEnergy * 1.3)) % 1
+      const p = applePhase
       // Lever gently nods to release apple
       lever.rotation.z = p < 0.14 ? sin((p / 0.14) * pi) * 0.42 : 0
 
@@ -406,14 +422,24 @@ function buildEastBambooFountain() {
   root.add(bell)
 
   let wheelAngle = 0
+  let boostEnergy = 0
+  let tipPhase = 0
   let lastT = 0
 
   return {
     group: root,
-    update(t: number) {
+    boost() {
+      boostEnergy = 1.0
+      tipPhase = 0.68
+    },
+    update(t: number, windBoost = 0) {
       const dt = t === 0 ? 0 : clamp(t - lastT, 0, 0.05)
       lastT = t
-      const p = (t % 5.5) / 5.5
+      boostEnergy = Math.max(0, boostEnergy - dt * 0.7)
+      const breeze = Math.max(windBoost, boostEnergy)
+      if (t === 0) tipPhase = 0
+      else tipPhase = (tipPhase + dt * (1 / 5.5) * (1 + boostEnergy * 1.4)) % 1
+      const p = tipPhase
 
       // Upper spout steady pouring droplets
       for (const [i, d] of spoutDrops.entries()) {
@@ -452,17 +478,18 @@ function buildEastBambooFountain() {
         for (const d of dumpDrops) d.visible = false
       }
 
-      // Pinwheel accelerates on dump and coasts gently down
-      const spinSpeed = p >= 0.72 ? 6.8 * Math.exp(-(p - 0.72) * 5.2) + 0.65 : 0.65
+      // Pinwheel accelerates on dump & dandelion wind breeze
+      const spinSpeed =
+        (p >= 0.72 ? 6.8 * Math.exp(-(p - 0.72) * 5.2) + 0.65 : 0.65) + breeze * 9.5
       wheelAngle += dt * spinSpeed
       pinwheel.rotation.z = wheelAngle
 
-      // Acorn bell swings with damped harmonic motion when bamboo knocks back
+      // Acorn bell swings with damped harmonic motion when bamboo knocks back or breeze blows
       if (p >= 0.78) {
         const u = (p - 0.78) / 0.22
         bell.rotation.z = sin(u * pi * 6) * Math.exp(-u * 3.5) * 0.55
       } else {
-        bell.rotation.z = sin(t * 1.2) * 0.05
+        bell.rotation.z = sin(t * (1.2 + breeze * 5.5)) * (0.05 + breeze * 0.36)
       }
     },
   }
@@ -547,10 +574,19 @@ function buildVinePulley() {
     root.add(dm)
   }
 
+  let boostEnergy = 0
+  let lastT = 0
+
   return {
     group: root,
+    boost() {
+      boostEnergy = 1.0
+    },
     update(t: number) {
-      const lift = sin(t * 0.9) * 0.62
+      const dt = t === 0 ? 0 : clamp(t - lastT, 0, 0.05)
+      lastT = t
+      boostEnergy = Math.max(0, boostEnergy - dt * 0.7)
+      const lift = sin(t * (0.9 + boostEnergy * 1.8)) * (0.62 + boostEnergy * 0.14)
       const midY = py + 1.25
       const ly = midY - lift
       const ry = midY + lift
@@ -561,9 +597,9 @@ function buildVinePulley() {
       rightBucket.position.set(px + 0.56, ry, pz + 0.12)
 
       // Gentle sway & slight tip at bottom of left bucket travel
-      const nearBottom = clamp((-lift - 0.38) / 0.24, 0, 1)
-      leftBucket.rotation.z = nearBottom * 0.24 + sin(t * 1.8) * 0.04
-      rightBucket.rotation.z = -sin(t * 1.8 + 1) * 0.04
+      const nearBottom = Math.max(boostEnergy * 0.65, clamp((-lift - 0.38) / 0.24, 0, 1))
+      leftBucket.rotation.z = nearBottom * 0.24 + sin(t * 1.8) * (0.04 + boostEnergy * 0.18)
+      rightBucket.rotation.z = -sin(t * 1.8 + 1) * (0.04 + boostEnergy * 0.16)
 
       // Update vine rope lengths & centers
       const lLen = Math.max(0.2, topY - (ly + 0.32))
@@ -714,6 +750,8 @@ function buildButterflies() {
     { cx: -7.8, cy: 1.9, cz: 2.8, rx: 1.6, rz: 1.4, speed: 0.65, phase: 3.9, col: '#c78eff' },
     { cx: 6.8, cy: 1.6, cz: 3.4, rx: 1.5, rz: 1.3, speed: -0.75, phase: 5.0, col: '#ffad5c' },
     { cx: 4.4, cy: 1.7, cz: -7.4, rx: 1.7, rz: 1.4, speed: 0.8, phase: 0.9, col: '#7af0b8' },
+    { cx: -8.8, cy: 2.5, cz: -6.6, rx: 1.8, rz: 1.4, speed: 0.7, phase: 4.4, col: '#ffb3d6' },
+    { cx: 9.8, cy: 2.7, cz: -4.8, rx: 1.6, rz: 1.3, speed: -0.66, phase: 1.9, col: '#ffe77a' },
   ]
 
   const flies = configs.map((cfg) => {
@@ -748,23 +786,66 @@ function buildButterflies() {
     const rightWing = makeWing(1)
     holder.position.set(cfg.cx, cfg.cy, cfg.cz)
     root.add(holder)
-    return { ...cfg, holder, leftWing, rightWing }
+    return {
+      ...cfg,
+      holder,
+      leftWing,
+      rightWing,
+      curPos: new T.Vector3(cfg.cx, cfg.cy, cfg.cz),
+    }
   })
+
+  const homePos = new T.Vector3()
+  const goalPos = new T.Vector3()
+  const picked = new Set<number>()
 
   return {
     group: root,
-    update(t: number) {
+    update(t: number, dt = 0.016, attractPos?: T.Vector3, attractStrength = 0) {
+      picked.clear()
+      if (attractPos && attractStrength > 0.02) {
+        const order = flies
+          .map((f, idx) => ({ idx, d: Math.hypot(f.cx - attractPos.x, f.cz - attractPos.z) }))
+          .sort((a, b) => a.d - b.d)
+        for (let k = 0; k < Math.min(3, order.length); k++) picked.add(order[k].idx)
+      }
+
+      const blendK = t === 0 ? 1 : clamp(dt * 3.2, 0, 1)
       for (const [idx, f] of flies.entries()) {
         const a = t * f.speed + f.phase
-        const x = f.cx + sin(a) * f.rx
-        const z = f.cz + sin(a * 0.68 + f.phase) * f.rz
-        const y = f.cy + sin(a * 2.3) * 0.34
-        const na = a + 0.06 * Math.sign(f.speed)
-        const nx = f.cx + sin(na) * f.rx
-        const nz = f.cz + sin(na * 0.68 + f.phase) * f.rz
-        f.holder.position.set(x, y, z)
-        f.holder.rotation.y = Math.atan2(nx - x, nz - z)
-        const flap = sin(t * 16 + idx * 1.9) * 0.85
+        const hx = f.cx + sin(a) * f.rx
+        const hz = f.cz + sin(a * 0.68 + f.phase) * f.rz
+        const hy = f.cy + sin(a * 2.3) * 0.34
+        homePos.set(hx, hy, hz)
+
+        if (picked.has(idx) && attractPos) {
+          const oa = t * 2.1 + idx * 2.1
+          goalPos.set(
+            attractPos.x + cos(oa) * 0.9,
+            Math.max(0.85, attractPos.y + 0.55 + sin(t * 3.2 + idx) * 0.28),
+            attractPos.z + sin(oa) * 0.9,
+          )
+          goalPos.lerp(homePos, 1 - attractStrength * 0.85)
+        } else {
+          goalPos.copy(homePos)
+        }
+
+        const prevX = f.curPos.x
+        const prevZ = f.curPos.z
+        f.curPos.lerp(goalPos, blendK)
+        f.holder.position.copy(f.curPos)
+        const dx = f.curPos.x - prevX
+        const dz = f.curPos.z - prevZ
+        if (dx * dx + dz * dz > 0.00001) {
+          f.holder.rotation.y = Math.atan2(dx, dz)
+        } else {
+          const na = a + 0.06 * Math.sign(f.speed)
+          f.holder.rotation.y = Math.atan2(
+            f.cx + sin(na) * f.rx - hx,
+            f.cz + sin(na * 0.68 + f.phase) * f.rz - hz,
+          )
+        }
+        const flap = sin(t * (16 + (picked.has(idx) ? 5 : 0)) + idx * 1.9) * 0.85
         f.leftWing.rotation.z = flap
         f.rightWing.rotation.z = -flap
       }
@@ -931,6 +1012,22 @@ function buildRiverBoats() {
   }
 }
 
+function makeContraptionProxy(radius: number, x: number, y: number, z: number, id: string) {
+  const m = new T.Mesh(
+    new T.SphereGeometry(radius, 8, 6),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    }),
+  )
+  m.position.set(x, y, z)
+  m.visible = true
+  m.userData = { kind: 'contraption', id }
+  return m
+}
+
 export function createContraptions() {
   const group = new T.Group()
   const brooks = buildBrooks()
@@ -944,6 +1041,12 @@ export function createContraptions() {
   const songbirds = buildSongbirds()
   const boats = buildRiverBoats()
 
+  const hitTargets: T.Object3D[] = [
+    makeContraptionProxy(1.45, -6.9, ground(-6.9, -0.75) + 0.9, -0.75, 'mulino'),
+    makeContraptionProxy(1.25, 4.3, ground(4.3, -1.95) + 0.85, -1.95, 'fontana'),
+    makeContraptionProxy(1.15, 3.9, ground(3.9, -4.6) + 1.3, -4.6, 'pulley'),
+  ]
+
   group.add(
     brooks.group,
     wheel.group,
@@ -955,21 +1058,35 @@ export function createContraptions() {
     dragonflies.group,
     songbirds.group,
     boats.group,
+    ...hitTargets,
   )
 
-  function update(t: number, moodVal = 0) {
+  function update(
+    t: number,
+    moodVal = 0,
+    dt = 0.016,
+    windBoost = 0,
+    attractPos?: T.Vector3,
+    attractStrength = 0,
+  ) {
     brooks.update(t)
     wheel.update(t)
-    bamboo.update(t)
+    bamboo.update(t, windBoost)
     pulley.update(t)
     smoke.update(t)
     cabinGlow.update(moodVal)
-    butterflies.update(t)
+    butterflies.update(t, dt, attractPos, attractStrength)
     dragonflies.update(t)
     songbirds.update(t)
     boats.update(t)
   }
 
-  return { group, update }
+  function trigger(id: string) {
+    if (id === 'mulino') wheel.boost()
+    else if (id === 'fontana') bamboo.boost()
+    else if (id === 'pulley') pulley.boost()
+  }
+
+  return { group, hitTargets, update, trigger }
 }
 

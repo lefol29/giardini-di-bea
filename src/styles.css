@@ -122,14 +122,14 @@ svg {
 }
 .landmark-spot i {
   display: block;
-  width: 11px;
-  height: 11px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #f39c2b;
-  border: 2px solid #fffdf5;
+  border: 1.5px solid #fffdf5;
   box-shadow:
-    0 0 0 4px #fffbed66,
-    0 2px 8px #12332a52;
+    0 0 0 2.5px #fffbed4d,
+    0 2px 6px #12332a44;
   transition: transform 0.22s;
 }
 .landmark-spot span {
@@ -153,8 +153,65 @@ svg {
     opacity 0.22s,
     transform 0.22s;
 }
-.stage.dragging .landmark-spot {
+.stage.dragging .landmark-spot,
+.stage.dragging .note-spot {
   opacity: 0.25;
+}
+.note-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: opacity 0.22s;
+  touch-action: none;
+}
+.note-spot i {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 9.5px;
+  line-height: 1;
+  color: #fffef5;
+  background: #f0ab24;
+  border: 1.5px solid #fffdf5;
+  box-shadow:
+    0 0 0 2.5px #ffe58f59,
+    0 2px 7px #5e38104a;
+  transition: transform 0.22s;
+}
+.note-spot.found i {
+  background: #3aa164;
+  box-shadow:
+    0 0 0 4px #a6ecc066,
+    0 2px 10px #12332a52;
+}
+.note-spot span {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  color: #fffef3;
+  text-shadow: 0 1px 3px #142c2f80;
+  background: #614119d6;
+  backdrop-filter: blur(8px);
+  border: 1px solid #ffe79966;
+  border-radius: 50px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.22s,
+    transform 0.22s;
 }
 .shade {
   position: absolute;
@@ -221,7 +278,7 @@ h1 {
   font-weight: 1000;
 }
 .tools {
-  gap: 12px;
+  gap: 10px;
   position: relative;
 }
 .tool {
@@ -244,6 +301,22 @@ h1 {
   box-shadow:
     0 3px 0 #bad398,
     0 6px 16px #183a2236;
+}
+.season-primavera {
+  background: #fff0f5;
+  color: #be4d79;
+}
+.season-estate {
+  background: #f0f9da;
+  color: #4b7d1a;
+}
+.season-autunno {
+  background: #ffebd4;
+  color: #c25517;
+}
+.season-inverno {
+  background: #e6f3ff;
+  color: #2c669e;
 }
 .mood-oro {
   background: #fff1cc;
@@ -385,10 +458,12 @@ nav button[aria-pressed='true'] + button:before {
   .voyage.active:hover {
     background: #cde8aa;
   }
-  .stage:not(.dragging) .landmark-spot:hover i {
-    transform: scale(1.28);
+  .stage:not(.dragging) .landmark-spot:hover i,
+  .stage:not(.dragging) .note-spot:hover i {
+    transform: scale(1.25);
   }
-  .stage:not(.dragging) .landmark-spot:hover span {
+  .stage:not(.dragging) .landmark-spot:hover span,
+  .stage:not(.dragging) .note-spot:hover span {
     opacity: 1;
     transform: translate(-50%, -2px);
   }
@@ -400,7 +475,8 @@ nav button[aria-pressed='true'] + button:before {
   }
   nav button:not([aria-pressed='true']):hover,
   .entries button:hover,
-  .places button:hover {
+  .places button:hover,
+  .notes-list button:hover {
     background: #f3efd9;
   }
   .stage:not(.dragging) .spot:hover span {
@@ -421,19 +497,24 @@ dialog,
 }
 dialog {
   padding: 0;
-  width: min(486px, 93%);
+  width: min(504px, 94%);
   max-height: 91dvh;
   overflow: auto;
   text-align: center;
   animation: open 0.24s;
 }
+dialog:modal {
+  overscroll-behavior: contain;
+}
 dialog::backdrop {
   background: #0d302775;
   backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .paper {
   position: relative;
-  padding: 32px;
+  padding: 30px 28px 26px;
 }
 .round {
   width: 36px;
@@ -451,11 +532,38 @@ dialog::backdrop {
   top: 17px;
 }
 .book {
-  margin: 0 auto 15px;
+  margin: 0 auto 12px;
   color: #457655;
 }
 h2 {
   font-size: 31px;
+}
+.journal-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 14px;
+  border-bottom: 1.5px solid #e6e1c9;
+  overflow-x: auto;
+}
+.journal-tabs button {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 8px 10px 10px;
+  font-size: 13.5px;
+  font-weight: 850;
+  color: #5b695e;
+  white-space: nowrap;
+}
+.journal-tabs button[aria-selected='true'] {
+  color: #164733;
+}
+.journal-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px -1.5px;
+  border-block-end: 3px solid #488e4e;
+  border-radius: 3px;
 }
 .summary,
 .tip {
@@ -465,13 +573,13 @@ h2 {
   margin: 9px auto;
 }
 .tip {
-  margin: 18px 0 0;
-  font-size: 14px;
+  margin: 16px 0 0;
+  font-size: 13.5px;
 }
 .progress {
   display: flex;
   gap: 4px;
-  margin: 17px auto 26px;
+  margin: 12px auto 20px;
   width: 82%;
 }
 .progress i {
@@ -482,6 +590,9 @@ h2 {
 }
 .progress .filled {
   background: #68ad51;
+}
+.progress-notes .filled {
+  background: #e6a325;
 }
 .entries {
   display: grid;
@@ -513,35 +624,82 @@ h2 {
 .entries .found {
   color: #2a7744;
 }
-.places-section {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #e8e3cb;
+.notes-list {
+  display: grid;
+  gap: 8px;
+  text-align: left;
 }
-.places-title {
-  margin: 0 0 10px;
-  font-size: 12px;
+.notes-list button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 16px;
+  border: 1px solid #e6e1c9;
+  color: #364a3e;
+}
+.notes-list button svg:first-child {
+  color: #d99118;
+}
+.notes-list button.found {
+  background: #fbf8e8;
+  border-color: #ecd69c;
+}
+.notes-list .note-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.notes-list strong {
+  font-size: 14px;
   font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: #547556;
+  color: #164733;
+}
+.notes-list small {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b6e5b;
+}
+.notes-list span {
+  font-size: 14px;
+  color: #d99118;
+  font-weight: 900;
+}
+.notes-list span.found {
+  color: #2a7744;
 }
 .places {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+  margin-top: 14px;
 }
 .places button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 10px;
+  padding: 11px 10px;
   border-radius: 15px;
   border: 1px solid #e6e4cc;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 850;
   color: #214e3a;
+}
+.details.note-card {
+  background: #fff9e8;
+  border: 1.5px solid #edd391;
+  box-shadow:
+    0 5px 0 #e2cba0,
+    0 20px 72px #2c200d38;
+}
+.details.note-card .note-location {
+  color: #b56f0b;
+}
+.details.note-card p {
+  font-style: italic;
+  color: #2d4437;
 }
 .places svg {
   width: 14px;
@@ -644,13 +802,15 @@ h2 {
 }
 .location {
   text-transform: uppercase;
-  letter-spacing: 1.6px;
+  letter-spacing: 1.5px;
   gap: 5px;
   font-weight: 950;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #527654;
   justify-content: flex-start;
   margin: 0 0 16px;
+  padding-right: 34px;
+  text-align: left;
 }
 .details i {
   font-size: 15px;
@@ -752,21 +912,21 @@ h2 {
     align-items: center;
   }
   .brand {
-    gap: 6px;
+    gap: 5px;
   }
   .brand img {
-    width: clamp(32px, 9.2vw, 44px);
+    width: clamp(28px, 8.2vw, 40px);
   }
   h1 {
-    font-size: clamp(17px, 4.7vw, 25px);
+    font-size: clamp(15px, 4.2vw, 23px);
     white-space: nowrap;
   }
   .brand span {
-    font-size: clamp(6.8px, 1.8vw, 8.5px);
-    letter-spacing: 0.16em;
+    font-size: clamp(6px, 1.65vw, 8px);
+    letter-spacing: 0.13em;
   }
   .tools {
-    gap: 6px;
+    gap: 5px;
   }
   .journal span,
   .voyage span {
@@ -777,11 +937,11 @@ h2 {
     padding: 0;
   }
   .tool {
-    height: 37px;
-    min-width: 37px;
+    height: 35px;
+    min-width: 35px;
   }
   .tool svg {
-    width: 18px;
+    width: 17px;
   }
   .journey-bar {
     flex-direction: column;
@@ -974,30 +1134,39 @@ h2 {
 }
 @media (max-width: 370px) {
   :root {
-    --edge: 9px;
+    --edge: 8px;
   }
   .tools {
-    gap: 4px;
+    gap: 3px;
   }
   .tool {
-    height: 32px;
-    min-width: 32px;
+    height: 29px;
+    min-width: 29px;
   }
   .tool svg {
-    width: 16px;
+    width: 15px;
   }
   .brand {
-    gap: 5px;
+    gap: 4px;
   }
   .brand img {
-    width: 28px;
+    width: 24px;
   }
   h1 {
-    font-size: 15.5px;
+    font-size: 14px;
   }
   .brand span {
-    font-size: 6px;
-    letter-spacing: 0.12em;
+    font-size: 5.5px;
+    letter-spacing: 0.1em;
+  }
+  .note-spot i {
+    width: 13px;
+    height: 13px;
+    font-size: 8px;
+  }
+  .landmark-spot i {
+    width: 7px;
+    height: 7px;
   }
   .near .brand:before,
   .twilight .brand:before {

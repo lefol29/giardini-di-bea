@@ -4,15 +4,29 @@ import * as T from 'three'
 import { createCache } from './scene/cache'
 import { exposure } from './scene/exposure'
 import { createWorld, start } from './scene/world'
+import { ground, river, width } from './scene/landscape'
+import type { HitMeta } from './scene/expansions'
+import {
+  playBellChime,
+  playBerryPop,
+  playWaterPluck,
+  playWindWhoosh,
+  playWoodKnock,
+  playXylophoneCascade,
+} from './scene/soundscape'
 import {
   species,
   landmarks,
+  beaNoteIds,
   guide,
   landmarkGuide,
+  beaNotes,
   journeyChapters,
+  type BeaNoteId,
   type FocusId,
   type Landmark,
   type Mood,
+  type Season,
   type Species,
 } from './guide'
 import { clamp, cos, sin } from './scene/model'
@@ -22,6 +36,8 @@ export type ReserveProps = {
   selected: Selection
   choose: (id: Selection) => void
   mood: Mood
+  season: Season
+  foundNotes: BeaNoteId[]
   journey: boolean
   journeyPlaying: boolean
   journeySpeed: number
@@ -34,6 +50,8 @@ export type ReserveProps = {
 type Controls = { x: number; y: number; z: number; yaw: number; zoom: number }
 type Markers = Partial<Record<Species, HTMLButtonElement | null>>
 type LandmarkMarkers = Partial<Record<Landmark, HTMLButtonElement | null>>
+type NoteMarkers = Partial<Record<BeaNoteId, HTMLButtonElement | null>>
+type PendingTap = { x: number; y: number; pan: number } | null
 const defaults = (): Controls => ({ x: 0, y: 0, z: 0, yaw: 0, zoom: 1 })
 const focusSize: Record<Species, number> = {
   orso: 7.4,
@@ -53,6 +71,8 @@ const hitSize: Record<Species, number> = {
 }
 const isLandmark = (id: FocusId | null): id is Landmark =>
   !!id && (landmarks as readonly string[]).includes(id)
+const isNote = (id: FocusId | null): id is BeaNoteId =>
+  !!id && (beaNoteIds as readonly string[]).includes(id)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 function lerpAngle(current: number, target: number, alpha: number) {
@@ -63,7 +83,9 @@ function lerpAngle(current: number, target: number, alpha: number) {
 
 function Scene({
   selected,
+  choose,
   mood,
+  season,
   journey,
   journeyPlaying,
   journeySpeed,
@@ -71,14 +93,18 @@ function Scene({
   onJourneyChapter,
   controls,
   dragging,
+  pendingTap,
   markers,
   landmarkMarkers,
+  noteMarkers,
   ready,
 }: Pick<
   ReserveProps,
   | 'ready'
   | 'selected'
+  | 'choose'
   | 'mood'
+  | 'season'
   | 'journey'
   | 'journeyPlaying'
   | 'journeySpeed'
@@ -87,8 +113,10 @@ function Scene({
 > & {
   controls: MutableRefObject<Controls>
   dragging: MutableRefObject<boolean>
+  pendingTap: MutableRefObject<PendingTap>
   markers: MutableRefObject<Markers>
   landmarkMarkers: MutableRefObject<LandmarkMarkers>
+  noteMarkers: MutableRefObject<NoteMarkers>
 }) {
   const { size } = useThree()
   const ratio = size.width / size.height
@@ -124,12 +152,19 @@ function Scene({
   useEffect(() => {
     motion.current.init = true
     return () => {
+      const mats = new Set<T.Material>()
+      const geos = new Set<T.BufferGeometry>()
       w.group.traverse((o) => {
         if (o instanceof T.Mesh || o instanceof T.Points) {
-          o.geometry.dispose()
-          o.material.map?.dispose()
-          o.material.dispose()
+          geos.add(o.geometry)
+          if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m))
+          else mats.add(o.material)
         }
+      })
+      geos.forEach((g) => g.dispose())
+      mats.forEach((m) => {
+        ;(m as T.MeshBasicMaterial).map?.dispose()
+        m.dispose()
       })
       w.sun.shadow.dispose()
     }
@@ -139,6 +174,10 @@ function Scene({
   const lookTarget = useMemo(() => new T.Vector3(), [])
   const focusTarget = useMemo(() => new T.Vector3(), [])
   const projected = useMemo(() => new T.Vector3(), [])
+  const raycaster = useMemo(() => new T.Raycaster(), [])
+  const ndc = useMemo(() => new T.Vector2(), [])
+  const waterPlane = useMemo(() => new T.Plane(new T.Vector3(0, 1, 0), 0), [])
+  const planeHit = useMemo(() => new T.Vector3(), [])
 
   useFrame(({ gl, camera, clock, scene, invalidate }, dt) => {
     const cam = camera as T.PerspectiveCamera
@@ -147,6 +186,7 @@ function Scene({
     const js = journeyState.current
     const a = !journey ? w.actors.find((actor) => actor.id === selected) : undefined
     const lm = !journey && isLandmark(selected) ? landmarkGuide[selected] : undefined
+    const bn = !journey && isNote(selected) ? beaNotes[selected] : undefined
     const narrow = (ratio < 1.1 || size.width < 800) && !(size.height <= 620 && ratio > 1)
     const small = portrait ? clamp((0.55 - ratio) * 1.3, 0, 0.32) : 0
     const fov = portrait ? 56 + small * 22 : clamp(42 + (1.26 - ratio) * 10, 41, 46)
@@ -155,12 +195,58 @@ function Scene({
       dx = 0,
       dy = 0
     const t = reduced.matches ? 0 : clock.elapsedTime
-    const moodVersion = w.update(
+
+    // Process tactile tap raycasting (sounds, ripples, contraptions, dandelions, notes)
+    const tap = pendingTap.current
+    if (tap) {
+      pendingTap.current = null
+      if (!journey) {
+        ndc.set(tap.x, tap.y)
+        raycaster.layers.set(0)
+        raycaster.setFromCamera(ndc, cam)
+        const hits = raycaster.intersectObjects(w.hitTargets, false)
+        if (hits.length > 0) {
+          const meta = hits[0].object.userData as HitMeta
+          if (meta.kind === 'note') {
+            playBellChime(undefined, tap.pan)
+            choose(meta.id)
+          } else if (meta.kind === 'dandelion') {
+            if (w.triggerHit(meta, t)) playWindWhoosh(tap.pan)
+          } else if (meta.kind === 'contraption') {
+            w.triggerHit(meta, t)
+            if (meta.id === 'xilofono') playXylophoneCascade(tap.pan)
+            else if (meta.id === 'fontana') {
+              playWoodKnock(undefined, tap.pan)
+              window.setTimeout(() => playBellChime(6, tap.pan), 140)
+            } else if (meta.id === 'teleferica') playWindWhoosh(tap.pan)
+            else if (meta.id === 'traghetto') playWoodKnock(2, tap.pan)
+            else if (meta.id === 'pulley') playWaterPluck(tap.pan)
+            else playBerryPop(tap.pan)
+          }
+        } else if (raycaster.ray.intersectPlane(waterPlane, planeHit)) {
+          if (
+            Math.abs(planeHit.x - river(planeHit.z)) < width(planeHit.z) + 0.4 &&
+            planeHit.z > -13 &&
+            planeHit.z < 12.5
+          ) {
+            w.pokeWater(planeHit.x, planeHit.z, t)
+            playWaterPluck(tap.pan)
+          } else if (Math.abs(planeHit.x) < 16 && planeHit.z > -15 && planeHit.z < 12) {
+            w.pokeMeadow(planeHit.x, ground(planeHit.x, planeHit.z), planeHit.z)
+            playBellChime(undefined, tap.pan)
+          }
+        }
+        invalidate()
+      }
+    }
+
+    const cacheVersion = w.update(
       t,
       journey ? null : selected,
       size.height * gl.getPixelRatio(),
       dt,
       mood,
+      season,
       scene.fog,
     )
 
@@ -180,10 +266,9 @@ function Scene({
         ctl.x = 0
         ctl.y = 0
       } else if (journeyPlaying && !reduced.matches) {
-        js.t = (js.t + clamp(dt, 0, 0.05) * 0.0155 * journeySpeed) % 1
+        js.t = (js.t + clamp(dt, 0, 0.05) * 0.0112 * journeySpeed) % 1
       }
 
-      // Gently return look-around offset to center when user isn't dragging
       if (!dragging.current && !reduced.matches) {
         const relax = 1 - Math.exp(-Math.min(dt, 0.1) * 2.4)
         ctl.x += (0 - ctl.x) * relax
@@ -193,6 +278,9 @@ function Scene({
       const u = spline.posCurve.getUtoTmapping(js.t, 0)
       spline.posCurve.getPoint(u, goal)
       spline.lookCurve.getPoint(u, lookTarget)
+      if (mood === 'tramonto') {
+        w.setAmbientAttract(lookTarget.x, lookTarget.y, lookTarget.z, 0.35)
+      }
 
       const tx = lookTarget.x - goal.x
       const ty = lookTarget.y - goal.y
@@ -201,7 +289,7 @@ function Scene({
       pitch = clamp(Math.atan2(-ty, Math.hypot(tx, tz)) + ctl.y * 0.22, -0.15, 0.58)
       dy = portrait ? 0.06 : 0.02
 
-      const ch = Math.floor((((u + 0.35 / spline.n) % 1) + 1) % 1 * spline.n) % spline.n
+      const ch = Math.floor(((((u + 0.35 / spline.n) % 1) + 1) % 1) * spline.n) % spline.n
       if (ch !== js.chapter) {
         js.chapter = ch
         onJourneyChapter(ch)
@@ -229,6 +317,16 @@ function Scene({
         goal.set(lm.pos[0] + sin(yaw) * d, lm.pos[1] + d * Math.tan(pitch), lm.pos[2] + cos(yaw) * d)
         dx = narrow ? 0 : -0.147
         dy = narrow ? (size.height < 715 ? 0.182 : 0.131) : 0.046
+      } else if (bn) {
+        const np = w.getNotePos(selected as BeaNoteId)
+        yaw = ctl.x * 0.9 + bn.angle
+        pitch = clamp(bn.pitch + ctl.y * 0.22, 0.08, 0.52)
+        const d =
+          (bn.size / (2 * Math.tan((fov * Math.PI) / 360))) *
+          (narrow ? Math.max(1.14, 0.84 / ratio) : 1.08)
+        goal.set(np[0] + sin(yaw) * d, np[1] + 0.35 + d * Math.tan(pitch), np[2] + cos(yaw) * d)
+        dx = narrow ? 0 : -0.152
+        dy = narrow ? (size.height < 715 ? 0.19 : 0.135) : 0.042
       } else {
         goal.set(...start)
         if (portrait) {
@@ -236,15 +334,15 @@ function Scene({
         } else if (ratio > 2.2) goal.z -= 0.8
         if (!portrait && size.height < 690) pitch += 0.015
 
-        // Free valley exploration: pan horizontally & glide deeply past bridge to cabin/waterfall
-        const tDeep = clamp(ctl.y / 1.85, 0, 1)
+        // Free valley exploration reaching all 8 biomes
+        const tDeep = clamp(ctl.y / 1.95, 0, 1)
         const baseY = goal.y
-        goal.x = ctl.x * (portrait ? 10.5 : 9.5)
+        goal.x = ctl.x * (portrait ? 11.5 : 10.5)
         goal.z -= ctl.y * (portrait ? 17.5 : 15.5)
         goal.y =
           baseY +
           ((portrait ? 7.0 : 5.2) - baseY) * tDeep +
-          Math.max(0, -ctl.y) * 2.6
+          Math.max(0, -ctl.y) * 2.8
         pitch = clamp(
           pitch - tDeep * (portrait ? 0.12 : 0.085) + clamp(ctl.z, -0.32, 0.32),
           0.1,
@@ -329,6 +427,30 @@ function Scene({
             'px)'
         }
       }
+
+      for (const id of beaNoteIds) {
+        const el = noteMarkers.current[id]
+        if (!el) continue
+        const np = w.getNotePos(id)
+        projected.set(np[0], np[1] + 0.62, np[2])
+        projected.project(cam)
+        if (
+          projected.z > 1 ||
+          projected.x < -0.96 ||
+          projected.x > 0.96 ||
+          projected.y < -0.82 ||
+          projected.y > 0.85
+        ) {
+          el.style.cssText = 'visibility:hidden;pointer-events:none'
+        } else {
+          el.style.cssText =
+            'transform:translate(-50%,-50%) translate(' +
+            (projected.x + 1) * size.width * 0.5 +
+            'px,' +
+            (1 - projected.y) * size.height * 0.5 +
+            'px)'
+        }
+      }
     }
 
     let subjectDist = 0
@@ -336,9 +458,13 @@ function Scene({
     else if (lm) {
       focusTarget.set(...lm.pos)
       subjectDist = cam.position.distanceTo(focusTarget)
+    } else if (bn) {
+      const np = w.getNotePos(selected as BeaNoteId)
+      focusTarget.set(np[0], np[1] + 0.3, np[2])
+      subjectDist = cam.position.distanceTo(focusTarget)
     }
 
-    cache.paint(gl, cam, scene, subjectDist, moodVersion)
+    cache.paint(gl, cam, scene, subjectDist, cacheVersion)
     if (m.init) {
       m.init = false
       requestAnimationFrame(() => {
@@ -360,6 +486,8 @@ export default function Reserve({
   selected,
   choose,
   mood,
+  season,
+  foundNotes,
   journey,
   journeyPlaying,
   journeySpeed,
@@ -371,14 +499,16 @@ export default function Reserve({
 }: ReserveProps) {
   const controls = useRef<Controls>(defaults())
   const dragging = useRef(false)
+  const pendingTap = useRef<PendingTap>(null)
   const markers = useRef<Markers>({})
   const landmarkMarkers = useRef<LandmarkMarkers>({})
+  const noteMarkers = useRef<NoteMarkers>({})
   const stage = useRef<HTMLDivElement>(null)
   const draw = useRef<() => void>(() => {})
 
   useEffect(() => {
     draw.current()
-  }, [mood, journey, journeyPlaying, journeyJump, selected, reset])
+  }, [mood, season, journey, journeyPlaying, journeyJump, selected, reset])
 
   useEffect(() => {
     controls.current = defaults()
@@ -387,7 +517,10 @@ export default function Reserve({
     const touches = new Map<number, [number, number]>()
     let distance = 0,
       total = 0,
-      orbiting = false
+      orbiting = false,
+      startedOnButton = false,
+      downX = 0,
+      downY = 0
 
     function gap() {
       const [[x, y], [a, b]] = Array.from(touches.values())
@@ -395,9 +528,12 @@ export default function Reserve({
     }
     function down(e: PointerEvent) {
       if (e.button !== 0 && e.button !== 2) return
+      startedOnButton = !!(e.target instanceof HTMLElement && e.target.closest('button'))
       if (!touches.size) {
         total = 0
         orbiting = e.button === 2 || e.shiftKey
+        downX = e.clientX
+        downY = e.clientY
       }
       touches.set(e.pointerId, [e.clientX, e.clientY])
       if (touches.size === 2) distance = gap()
@@ -432,16 +568,26 @@ export default function Reserve({
         state.yaw = clamp(state.yaw - (x * 2.2) / src.clientWidth, -1.05, 1.05)
         state.z = clamp(state.z + (y * 1.4) / src.clientHeight, -0.32, 0.32)
       } else {
-        state.x = clamp(state.x - (x * 2.45) / src.clientWidth, -1.35, 1.35)
-        state.y = clamp(state.y - (y * 2.95) / src.clientHeight, -0.35, 1.85)
+        state.x = clamp(state.x - (x * 2.45) / src.clientWidth, -1.45, 1.45)
+        state.y = clamp(state.y - (y * 2.95) / src.clientHeight, -0.55, 1.95)
       }
     }
     function up(e: PointerEvent) {
+      const wasTracked = touches.has(e.pointerId)
       touches.delete(e.pointerId)
       if (!touches.size) {
         src.classList.remove('dragging')
         dragging.current = false
         orbiting = false
+        if (wasTracked && total < 6 && !startedOnButton && !journey && e.button === 0) {
+          const rect = src.getBoundingClientRect()
+          if (rect.width > 0 && rect.height > 0) {
+            const nx = ((downX - rect.left) / rect.width) * 2 - 1
+            const ny = -((downY - rect.top) / rect.height) * 2 + 1
+            pendingTap.current = { x: nx, y: ny, pan: clamp(nx * 0.75, -0.75, 0.75) }
+            draw.current()
+          }
+        }
       }
     }
     function wheel(e: WheelEvent) {
@@ -483,7 +629,9 @@ export default function Reserve({
         <fog attach="fog" args={['#d8edeb', 28, 92]} />
         <Scene
           selected={selected}
+          choose={choose}
           mood={mood}
+          season={season}
           journey={journey}
           journeyPlaying={journeyPlaying}
           journeySpeed={journeySpeed}
@@ -491,8 +639,10 @@ export default function Reserve({
           onJourneyChapter={onJourneyChapter}
           controls={controls}
           dragging={dragging}
+          pendingTap={pendingTap}
           markers={markers}
           landmarkMarkers={landmarkMarkers}
+          noteMarkers={noteMarkers}
           ready={ready}
         />
       </Canvas>
@@ -501,6 +651,7 @@ export default function Reserve({
         species.map((id) => (
           <button
             key={id}
+            type="button"
             className="spot"
             aria-label={'Avvicinati · ' + guide[id].name}
             tabIndex={-1}
@@ -517,6 +668,7 @@ export default function Reserve({
         landmarks.map((id) => (
           <button
             key={id}
+            type="button"
             className="landmark-spot"
             aria-label={'Esplora · ' + landmarkGuide[id].title}
             tabIndex={-1}
@@ -527,6 +679,27 @@ export default function Reserve({
           >
             <i />
             <span>{landmarkGuide[id].name}</span>
+          </button>
+        ))}
+      {!selected &&
+        !journey &&
+        beaNoteIds.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={'note-spot' + (foundNotes.includes(id) ? ' found' : '')}
+            aria-label={'Appunto di Bea · ' + beaNotes[id].title}
+            tabIndex={-1}
+            ref={(el) => {
+              noteMarkers.current[id] = el
+            }}
+            onClick={() => {
+              playBellChime(undefined, 0)
+              choose(id)
+            }}
+          >
+            <i aria-hidden="true">✦</i>
+            <span>{beaNotes[id].name}</span>
           </button>
         ))}
     </div>

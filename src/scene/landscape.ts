@@ -45,6 +45,7 @@ function elevation(d: number, x: number, z: number) {
         0.12 * sin(z * 2.1 - x * 1.6) +
         1.15 * spot(x - 10, z + 12.5, 6.2) +
         0.78 * spot(x + 8.5, z + 5.2, 5.2) +
+        1.02 * spot(x + 8.8, z + 7.6, 4.3) +
         max(0, abs(x) - 10.5) * 0.19 +
         max(0, -z - 12.5) * 0.24 +
         0.19)
@@ -387,6 +388,9 @@ function terrain(b: Batch) {
       z = rnd(-22, -9)
     if (z > -13.5 && abs(x - river(z)) < 3.6) continue
     if (x > 2.2 && x < 12.2 && z > -16.5 && z < -8.2) continue
+    if (Math.hypot(x + 2.6, z + 10.6) < 2.8) continue
+    if (Math.hypot(x + 8.8, z + 7.5) < 3.6) continue
+    if (Math.hypot(x - 10.2, z + 4.8) < 3.4) continue
     rock(b, x, ground(x, z) - 0.38, z, rnd(0.48, 2.15))
   }
 }
@@ -503,7 +507,10 @@ function woods(b: Batch) {
         distToPolyline(x, z, eastBrookPoints) < 1.6 ||
         Math.hypot(x + 7.2, z + 0.75) < 2.4 ||
         Math.hypot(x - 4.3, z + 1.95) < 2.2 ||
-        Math.hypot(x - 3.9, z + 4.6) < 2.2
+        Math.hypot(x - 3.9, z + 4.6) < 2.2 ||
+        Math.hypot(x + 2.6, z + 10.6) < 2.8 ||
+        Math.hypot(x + 8.8, z + 7.5) < 3.6 ||
+        Math.hypot(x - 10.2, z + 4.8) < 3.4
       )
         continue
       pine(b, x, ground(x, z) - 0.29, z, rnd(2.4, 7.2), z < -16.5)
@@ -513,8 +520,8 @@ function woods(b: Batch) {
     [-12.2, -1.9, 6.4],
     [-5.8, -8.8, 4.9],
     [-8.6, -10.5, 6.1],
-    [12.8, -5.2, 7.4],
-    [11.2, -3.9, 5.8],
+    [13.4, -5.6, 7.4],
+    [13.8, -3.4, 5.8],
     [13.4, 0.8, 7.8],
     [-13.5, 1.8, 5.8],
     [13.2, -12.8, 6.6],
@@ -559,6 +566,9 @@ function woods(b: Batch) {
       Math.hypot(x + 7.2, z + 0.75) < 2.2 ||
       Math.hypot(x - 4.3, z + 1.95) < 2.0 ||
       Math.hypot(x - 3.9, z + 4.6) < 2.0 ||
+      Math.hypot(x + 2.6, z + 10.6) < 2.8 ||
+      Math.hypot(x + 8.8, z + 7.5) < 3.6 ||
+      Math.hypot(x - 10.2, z + 4.8) < 3.4 ||
       (z > -5.5 && abs(x) < 6.0 && z < 6.8)
     )
       continue
@@ -862,6 +872,173 @@ function props(b: Batch, _portrait: boolean) {
   }
   // Wooden mooring bollard at pier tip
   b.tube('#7a4829', [2.95, 0.56, pierZ + 0.42], 0.09, 0.095, 0.34, 7)
+
+  // === NEW BIOME 1: GROTTA DEI CRISTALLI (x = -2.8, z = -11.4) ===
+  const caveX = -2.8,
+    caveZ = -11.4
+  // Curved mossy cave arch boulders & dark recess
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6) * pi
+    const rx = caveX + cos(a) * 1.55
+    const ry = 0.55 + sin(a) * 1.72
+    const rz = caveZ - 0.15 + (i === 0 || i === 6 ? 0.35 : 0)
+    rock(b, rx, ry, rz, 0.78, 0.74, i >= 2 && i <= 4)
+  }
+  b.gem('#2b2f3f', [caveX, 1.05, caveZ - 0.85], [1.45, 1.35, 0.72], undefined, 0.2)
+  // Smooth wet stone otter slide leading into the waterfall pool at (-1.2, 0.1, -9.6)
+  b.box('#6b8599', [-2.05, 0.62, -10.55], [0.85, 0.18, 2.2], [0.46, 0.56, 0])
+  b.box('#8db2c7', [-2.05, 0.68, -10.52], [0.64, 0.09, 2.15], [0.46, 0.56, 0])
+  // 3 glowing low-poly crystal clusters (aqua, amethyst, ice quartz)
+  const crystalClusters: [number, number, number, string, number][] = [
+    [-3.7, 0.55, -10.65, '#6df2ff', 1.05],
+    [-2.8, 0.95, -11.0, '#b884ff', 1.2],
+    [-1.75, 1.38, -11.1, '#e8ffff', 0.9],
+  ]
+  for (const [cx, cy, cz, col, sc] of crystalClusters) {
+    for (let j = 0; j < 3; j++) {
+      const ang = j * 0.95 - 0.8
+      const h = (0.72 + j * 0.24) * sc
+      b.tube(
+        col,
+        [cx + (j - 1) * 0.18, cy + h * 0.42, cz + (j % 2) * 0.16],
+        0,
+        0.16 * sc,
+        h,
+        6,
+        [ang * 0.22, j * 0.6, ang * 0.35],
+        0.35,
+      )
+    }
+  }
+
+  // === NEW BIOME 2: ALTOPIANO DEI SOFFIONI — BUNNY BURROW (x = -10.1, z = -7.8) ===
+  const burX = -10.1,
+    burZ = -7.8
+  const burY = ground(burX, burZ)
+  b.gem('#6e8c3a', [burX, burY + 0.52, burZ - 0.15], [1.42, 0.95, 1.25], undefined, 0.35)
+  b.gem('#80a840', [burX - 0.25, burY + 1.05, burZ - 0.25], [1.05, 0.48, 0.9], undefined, 0.25)
+  // Dark burrow opening + arched timber lintel
+  b.ball('#2c1c16', [burX + 0.55, burY + 0.42, burZ + 0.65], [0.46, 0.48, 0.25], [0, 0.65, 0], 1)
+  b.stick('#7d4b2a', [burX + 0.12, burY + 0.05, burZ + 0.92], [burX + 0.28, burY + 0.82, burZ + 0.85], 0.09, 0.08, 6)
+  b.stick('#7d4b2a', [burX + 0.86, burY + 0.05, burZ + 0.36], [burX + 0.78, burY + 0.82, burZ + 0.45], 0.09, 0.08, 6)
+  b.stick('#9a6239', [burX + 0.24, burY + 0.84, burZ + 0.88], [burX + 0.82, burY + 0.84, burZ + 0.42], 0.09, 0.09, 6)
+  // Tiny wooden signpost
+  b.stick('#6c4024', [burX + 1.45, burY - 0.05, burZ + 1.1], [burX + 1.45, burY + 0.92, burZ + 1.1], 0.045, 0.04, 5)
+  b.box('#c79254', [burX + 1.45, burY + 0.84, burZ + 1.14], [0.58, 0.22, 0.06], [0, 0.45, 0])
+  // 2 little bunches of orange carrots peeking from the soil
+  for (const [kx, kz] of [
+    [-8.6, -7.2],
+    [-9.2, -6.5],
+  ]) {
+    const ky = ground(kx, kz)
+    for (let j = 0; j < 3; j++) {
+      const ox = kx + (j - 1) * 0.15
+      const oz = kz + (j % 2) * 0.12
+      b.tube('#f27920', [ox, ky + 0.1, oz], 0.075, 0.03, 0.24, 6, [0.15, j, 0.12])
+      b.stick('#4a9c36', [ox, ky + 0.2, oz], [ox + 0.06, ky + 0.38, oz + 0.04], 0.025, 0.015, 4)
+      b.stick('#68c445', [ox, ky + 0.2, oz], [ox - 0.06, ky + 0.35, oz - 0.03], 0.022, 0.012, 4)
+    }
+  }
+
+  // === NEW BIOME 3: LAGUNA DELLE TARTARUGHE — SANDY ISLET (x = -1.8, z = 7.6) ===
+  const islX = -1.8,
+    islZ = 7.6
+  b.ball('#ecd094', [islX, 0.02, islZ], [1.45, 0.34, 1.15], undefined, 2, 0.16)
+  b.ball('#f5dfb0', [islX + 0.05, 0.12, islZ - 0.04], [1.18, 0.24, 0.92], undefined, 1, 0.12)
+  // Smooth river pebbles ringing the islet
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * pi * 2 + 0.3
+    rock(b, islX + cos(a) * 1.28, 0.05, islZ + sin(a) * 0.98, 0.16 + (i % 3) * 0.04, 0.11, false)
+  }
+  // Curved basking driftwood log + grass tufts
+  b.stick('#8c613e', [islX - 0.85, 0.28, islZ + 0.32], [islX + 0.12, 0.34, islZ + 0.56], 0.12, 0.095, 7)
+  for (const [gx, gz] of [
+    [islX - 0.72, islZ - 0.32],
+    [islX + 0.55, islZ + 0.45],
+    [islX - 0.35, islZ + 0.58],
+    [islX + 0.82, islZ - 0.12],
+  ]) {
+    for (let k = -1; k <= 1; k++) {
+      b.tri(
+        [gx - 0.06, 0.24, gz],
+        [gx + 0.06, 0.24, gz],
+        [gx + k * 0.14, 0.62 + (k === 0 ? 0.14 : 0), gz + 0.06],
+        '#5ea834',
+        '#4c9632',
+        '#95dc46',
+      )
+    }
+  }
+  // Slanted willow branch perch at (-1.05, 1.35, 7.35) for the Kingfisher
+  b.stick('#7a5030', [islX + 1.02, 0.18, islZ - 0.25], [-1.05, 1.35, 7.35], 0.075, 0.042, 6)
+  b.stick('#654025', [-0.95, 0.95, 7.32], [-0.55, 1.24, 7.12], 0.036, 0.02, 5)
+  b.ball('#78b842', [-0.52, 1.27, 7.1], [0.16, 0.08, 0.1], [0, 0.3, -0.3], 0)
+
+  // === NEW BIOME 4: TERRAZZA DEI GIRASOLI & LAVANDA (x ∈ [8.8, 12.2], z ∈ [-6.2, -3.4]) ===
+  // Low curved dry-stone terrace border
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5
+    const rx = 8.4 + t * 3.8
+    const rz = -3.2 - sin(t * pi) * 0.65
+    rock(b, rx, ground(rx, rz) + 0.04, rz, 0.32, 0.22, i % 2 === 0)
+  }
+  // 9 tall cheerful low-poly sunflowers angled toward the valley sun
+  const sfCoords: [number, number, number][] = [
+    [9.1, -5.8, 1.55],
+    [9.9, -6.0, 1.72],
+    [10.8, -5.7, 1.48],
+    [11.6, -5.3, 1.65],
+    [11.9, -4.4, 1.42],
+    [11.2, -3.8, 1.25],
+    [10.3, -3.9, 1.18],
+    [9.5, -4.3, 1.32],
+    [10.5, -4.9, 1.62],
+  ]
+  for (const [sx, sz, sh] of sfCoords) {
+    const sy = ground(sx, sz)
+    b.stick('#4b8c32', [sx, sy - 0.05, sz], [sx - 0.08, sy + sh, sz + 0.14], 0.045, 0.036, 5)
+    // Two green side leaves
+    b.ball('#5cb03a', [sx - 0.18, sy + sh * 0.45, sz + 0.04], [0.22, 0.06, 0.12], [0, 0.3, 0.35], 0)
+    b.ball('#6cc242', [sx + 0.16, sy + sh * 0.6, sz - 0.02], [0.19, 0.055, 0.11], [0, -0.3, -0.35], 0)
+    const fx = sx - 0.1,
+      fy = sy + sh,
+      fz = sz + 0.18
+    // Dark chocolate seed center facing slightly toward (-X, +Z)
+    b.ball('#4f2a18', [fx, fy, fz], [0.21, 0.21, 0.09], [0.18, -0.38, 0], 1)
+    // 8 golden petals
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * pi * 2
+      b.ball(
+        k % 2 === 0 ? '#ffcb21' : '#ffd942',
+        [fx + cos(a) * 0.29, fy + sin(a) * 0.29, fz + sin(a) * 0.04 - 0.02],
+        [0.13, 0.065, 0.04],
+        [0.18, -0.38, a],
+        0,
+      )
+    }
+  }
+  // 4 fragrant purple lavender clusters
+  for (const [lx, lz] of [
+    [9.1, -3.7],
+    [9.9, -4.6],
+    [10.9, -4.3],
+    [11.4, -4.9],
+  ]) {
+    const ly = ground(lx, lz)
+    for (let j = 0; j < 5; j++) {
+      const ox = lx + (j - 2) * 0.12
+      const oz = lz + ((j % 2) - 0.5) * 0.18
+      const lh = 0.5 + (j % 3) * 0.14
+      b.stick('#4f8f46', [ox, ly - 0.04, oz], [ox, ly + lh, oz], 0.02, 0.015, 4)
+      b.ball(
+        j % 2 === 0 ? '#8b5cf6' : '#b48aff',
+        [ox, ly + lh + 0.1, oz],
+        [0.065, 0.16, 0.065],
+        undefined,
+        0,
+      )
+    }
+  }
 
   // === MUSHROOM CLUSTERS ===
   for (const [u, v] of [

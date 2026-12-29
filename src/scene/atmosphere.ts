@@ -7,22 +7,28 @@ export function alpine() {
   reseed(381)
   const b = new Batch()
   const skyMood = { value: 0 }
+  const skySeason = { value: new T.Vector4(1, 0, 0, 0) }
   const sky = new T.Mesh(
     new T.SphereGeometry(180, 32, 18),
     new T.ShaderMaterial({
-      uniforms: { mood: skyMood },
+      uniforms: { mood: skyMood, season: skySeason },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 v;
     void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec3 v;
     uniform float mood;
+    uniform vec4 season;
     void main(){
       vec3 d=normalize(v-vec3(0.,8.4,25.5));
       float h=smoothstep(-.023,.24,d.y);
       vec3 mBot=vec3(1.,.925,.679), mTop=vec3(.101,.559,.931);
       vec3 gBot=vec3(1.,.73,.42),   gTop=vec3(.24,.40,.72);
       vec3 nBot=vec3(.56,.34,.45),  nTop=vec3(.07,.13,.29);
+      // Subtle seasonal sky character
+      mBot=mix(mBot,vec3(1.,.86,.62),season.z*.55);
+      mBot=mix(mBot,vec3(.88,.94,1.),season.w*.75);
+      mTop=mix(mTop,vec3(.20,.54,.84),season.w*.55);
       float tGold=clamp(mood,0.,1.);
       float tNight=clamp(mood-1.,0.,1.);
       vec3 bot=mix(mix(mBot,gBot,tGold),nBot,tNight);
@@ -126,21 +132,23 @@ export function alpine() {
   flock.material.fog = false
   birds.add(flock)
   birds.position.set(6, 11.2, -34)
-  return { sky, clouds, peaks, far, birds, skyMood }
+  return { sky, clouds, peaks, far, birds, skyMood, skySeason }
 }
 
 export function stream() {
   const time = { value: 0 }
   const waterMood = { value: 0 }
+  const waterSeason = { value: new T.Vector4(1, 0, 0, 0) }
   const water = new T.Mesh(
     new T.PlaneGeometry(58, 48),
     new T.ShaderMaterial({
-      uniforms: { time, mood: waterMood },
+      uniforms: { time, mood: waterMood, season: waterSeason },
       vertexShader: `varying vec3 v;
     void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}`,
       fragmentShader: `varying vec3 v;
     uniform float time;
     uniform float mood;
+    uniform vec4 season;
     float hash(vec2 p){return fract(sin(dot(p,vec2(23.1261,73.3247)))*7453.95);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -161,8 +169,12 @@ export function stream() {
       color=mix(color,vec3(.14,.604,.712),.84*smoothstep(1.,8.,-z));
       color=mix(color,vec3(.013,.29,.232),.61*(1.-smoothstep(.02,1.6,s)));
       color+=floor(6.*(n*.71+.31*ripple))*.023-.046;
+      // Seasonal water character
+      color=mix(color,color*vec3(.96,1.02,.88),season.z*.55);
+      color=mix(color,mix(color,vec3(.32,.68,.88),.36),season.w);
       float light=smoothstep(.91,.957,n)*.65+smoothstep(.93,.99,ripple)*.38;
       light+=.7*(1.-smoothstep(.001,.043,abs(s-.29)));
+      light*=1.+season.w*.35;
       float tGold=clamp(mood,0.,1.);
       float tNight=clamp(mood-1.,0.,1.);
       vec3 tint=mix(vec3(1.),vec3(1.06,.92,.78),tGold);
@@ -230,7 +242,7 @@ export function stream() {
     b.ball('#bcfaf4', [x, 0.017, z], [r, 0.009, r * 0.165])
   }
   const flecks = b.mesh(false)
-  return { water, falls, rings, foam, flecks, time, waterMood }
+  return { water, falls, rings, foam, flecks, time, waterMood, waterSeason }
 }
 
 export function pollen() {
@@ -239,22 +251,37 @@ export function pollen() {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, pixels: { value: 0 }, mood: { value: 0 } },
+    uniforms: {
+      time: { value: 0 },
+      pixels: { value: 0 },
+      mood: { value: 0 },
+      attractPos: { value: new T.Vector3(0, 1.5, 0) },
+      attractStrength: { value: 0 },
+    },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    vertexShader: `uniform float time,pixels,mood;
+    vertexShader: `uniform float time,pixels,mood,attractStrength;
+      uniform vec3 attractPos;
       varying float glow;
       varying float firefly;
       void main(){
         float phase=position.x*11.+position.y*24.;
         firefly=clamp(mood-0.65,0.,1.35);
         vec3 p=position+vec3(.26*sin(time*.78+phase),.32*sin(time*.74+phase*.14),.12*cos(phase+time));
+        float boost=0.;
+        if(firefly>0.08 && attractStrength>0.01){
+          float dist=length(p-attractPos);
+          float pull=exp(-dist*0.16)*attractStrength*clamp(firefly,0.,1.);
+          vec3 orbit=attractPos+vec3(cos(time*2.2+phase)*0.85,sin(time*1.8+phase)*0.45,sin(time*2.2+phase)*0.85);
+          p=mix(p,orbit,pull*0.72);
+          boost=pull*0.55;
+        }
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        glow=pow(max(0.,sin(phase+time*(.97+firefly*.55))),2.4);
-        float sz=pixels*(.155+firefly*.085)/-mv.z;
-        gl_PointSize=clamp(sz,3.,24.);
+        glow=min(1.3,pow(max(0.,sin(phase+time*(.97+firefly*.55))),2.4)+boost);
+        float sz=pixels*(.155+firefly*.085+boost*.06)/-mv.z;
+        gl_PointSize=clamp(sz,3.,26.);
       }`,
     fragmentShader: `varying float glow;
       varying float firefly;
@@ -269,7 +296,8 @@ export function pollen() {
 }
 
 /**
- * Zero-CPU-cost GPU drifting cherry blossom petals & meadow leaves riding the alpine breeze.
+ * Zero-CPU-cost GPU drifting blossoms (spring), sunlit petals (summer),
+ * maple leaves (autumn), and soft alpine snowflakes (winter).
  */
 export function petals() {
   reseed(941)
@@ -277,8 +305,8 @@ export function petals() {
   const col: number[] = []
   const palette = ['#ffb7cf', '#ffd6e4', '#fff5f8', '#a8e356', '#ffd966']
   const tmp = new T.Color()
-  for (let i = 0; i < 90; i++) {
-    pos.push(rnd(-16, 16), rnd(0.8, 7.2), rnd(-14, 9))
+  for (let i = 0; i < 110; i++) {
+    pos.push(rnd(-16, 16), rnd(0.8, 7.6), rnd(-14, 10))
     tmp.set(palette[i % palette.length])
     col.push(tmp.r, tmp.g, tmp.b)
   }
@@ -286,39 +314,137 @@ export function petals() {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
   const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, pixels: { value: 0 } },
+    uniforms: {
+      time: { value: 0 },
+      pixels: { value: 0 },
+      seasonWeights: { value: new T.Vector4(1, 0, 0, 0) },
+      wind: { value: 0 },
+    },
     transparent: true,
     depthWrite: false,
     vertexShader: `attribute vec3 color;
-      uniform float time,pixels;
+      uniform float time,pixels,wind;
+      uniform vec4 seasonWeights;
       varying vec3 vCol;
       varying float vFade;
       varying float vAng;
+      varying float vSnow;
+      varying float vSeed;
       void main(){
         vCol=color;
+        vSnow=seasonWeights.w;
         float seed=position.x*7.1+position.z*13.3;
-        float cycle=fract((time*0.095)+fract(seed*0.17));
+        vSeed=fract(seed*0.31);
+        float cycle=fract((time*(0.095+seasonWeights.w*0.03))+fract(seed*0.17));
         vec3 p=position;
-        p.x+=sin(time*0.8+seed)*0.9+(cycle-0.5)*7.5;
-        p.y=mix(6.8,0.4,cycle)+sin(time*2.1+seed)*0.22;
-        p.z+=cos(time*0.65+seed)*0.7+(cycle-0.5)*3.2;
+        float breeze=1.0+wind*2.2;
+        p.x+=(sin(time*0.8+seed)*0.9+(cycle-0.5)*7.5)*breeze;
+        p.y=mix(7.2,0.35,cycle)+sin(time*2.1+seed)*0.22;
+        p.z+=(cos(time*0.65+seed)*0.7+(cycle-0.5)*3.2)*breeze;
         vFade=sin(cycle*3.14159);
         vAng=time*2.4+seed;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp(pixels*0.115/-mv.z,3.0,13.0);
+        gl_PointSize=clamp(pixels*(0.115+seasonWeights.w*0.04)/-mv.z,3.0,15.0);
       }`,
-    fragmentShader: `varying vec3 vCol;
+    fragmentShader: `uniform vec4 seasonWeights;
+      varying vec3 vCol;
       varying float vFade;
       varying float vAng;
+      varying float vSnow;
+      varying float vSeed;
       void main(){
         vec2 p=gl_PointCoord-0.5;
         float c=cos(vAng),s=sin(vAng);
         vec2 q=vec2(p.x*c-p.y*s,p.x*s+p.y*c);
-        float d=length(vec2(q.x*1.25,q.y*2.1));
+        float petalD=length(vec2(q.x*1.25,q.y*2.1));
+        float snowD=length(q)*1.65;
+        float d=mix(petalD,snowD,vSnow);
         if(d>0.5) discard;
-        gl_FragColor=vec4(vCol,vFade*0.92);
+        vec3 sumCol=mix(vec3(1.0,0.92,0.52),vec3(1.0,0.98,0.88),vSeed);
+        vec3 autCol=mix(vec3(0.95,0.44,0.12),vec3(0.98,0.78,0.18),vSeed);
+        vec3 col=vCol*seasonWeights.x+sumCol*seasonWeights.y+autCol*seasonWeights.z+vec3(0.96,0.99,1.0)*seasonWeights.w;
+        float alpha=vSnow>0.5 ? smoothstep(0.5,0.12,snowD) : 1.0;
+        gl_FragColor=vec4(col,vFade*0.92*alpha);
       }`,
   })
   return new T.Points(geo, material)
+}
+
+/**
+ * Interactive dandelion seed puff cloud burst on GPU (160 reusable slots, 1 draw call).
+ */
+export function dandelionSeeds() {
+  const count = 160
+  const pos = new Float32Array(count * 3)
+  const seed = new Float32Array(count * 3)
+  const start = new Float32Array(count)
+  start.fill(-999)
+  reseed(1973)
+  for (let i = 0; i < count; i++) {
+    seed[i * 3] = rnd(-1, 1)
+    seed[i * 3 + 1] = rnd(0.2, 1.4)
+    seed[i * 3 + 2] = rnd(-1, 1)
+  }
+  const geo = new T.BufferGeometry()
+  const posAttr = new T.BufferAttribute(pos, 3)
+  const startAttr = new T.BufferAttribute(start, 1)
+  geo.setAttribute('position', posAttr)
+  geo.setAttribute('aSeed', new T.BufferAttribute(seed, 3))
+  geo.setAttribute('aStart', startAttr)
+
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 }, pixels: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `attribute vec3 aSeed;
+      attribute float aStart;
+      uniform float time,pixels;
+      varying float vAlpha;
+      void main(){
+        float age=time-aStart;
+        if(age<0.0 || age>6.5){
+          vAlpha=0.0;
+          gl_Position=vec4(2.0,2.0,2.0,1.0);
+          gl_PointSize=0.0;
+          return;
+        }
+        float f=age/6.5;
+        vec3 p=position;
+        p.x+=age*(1.35+aSeed.x*0.65)+sin(age*2.2+aSeed.z*6.0)*0.45;
+        p.y+=age*(0.72+aSeed.y*0.42)+sin(age*1.7+aSeed.x*5.0)*0.22;
+        p.z+=age*(-0.65+aSeed.z*0.55)+cos(age*1.9+aSeed.y*4.0)*0.32;
+        vAlpha=smoothstep(0.0,0.08,f)*(1.0-smoothstep(0.62,1.0,f));
+        vec4 mv=modelViewMatrix*vec4(p,1.0);
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp(pixels*0.18/-mv.z,4.0,18.0);
+      }`,
+    fragmentShader: `varying float vAlpha;
+      void main(){
+        vec2 q=gl_PointCoord-0.5;
+        float r=length(q);
+        if(r>0.5) discard;
+        float star=exp(-r*r*18.0)+0.45*exp(-min(abs(q.x),abs(q.y))*28.0)*exp(-r*r*6.0);
+        gl_FragColor=vec4(vec3(1.0,0.99,0.90),min(1.0,star*vAlpha));
+      }`,
+  })
+  const points = new T.Points(geo, mat)
+  points.frustumCulled = false
+
+  let cursor = 0
+  function burst(x: number, y: number, z: number, now: number) {
+    for (let i = 0; i < 32; i++) {
+      const idx = (cursor + i) % count
+      pos[idx * 3] = x + (Math.random() - 0.5) * 0.35
+      pos[idx * 3 + 1] = y + (Math.random() - 0.5) * 0.25
+      pos[idx * 3 + 2] = z + (Math.random() - 0.5) * 0.35
+      start[idx] = now + (i % 5) * 0.04
+    }
+    cursor = (cursor + 32) % count
+    posAttr.needsUpdate = true
+    startAttr.needsUpdate = true
+  }
+
+  return { points, burst }
 }

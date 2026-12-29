@@ -6,7 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Flower2,
   Hand,
+  Leaf,
   MapPin,
   Maximize,
   Minimize,
@@ -15,7 +17,10 @@ import {
   Play,
   Route,
   SkipForward,
+  Snowflake,
+  Sparkles,
   Sun,
+  SunMedium,
   Sunset,
   Volume2,
   VolumeX,
@@ -23,34 +28,53 @@ import {
 } from 'lucide-react'
 import type { Selection } from './Reserve'
 import { Poster, supports3D } from './Poster'
+import { setSoundMuted } from './scene/soundscape'
 import {
   species,
   landmarks,
+  beaNoteIds,
   guide,
   landmarkGuide,
+  beaNotes,
   journeyChapters,
   moodOrder,
   moodLabels,
+  seasonOrder,
+  seasonLabels,
+  type BeaNoteId,
   type FocusId,
   type Landmark,
   type Mood,
+  type Season,
   type Species,
 } from './guide'
 import './styles.css'
 
 const Reserve = lazy(() => import('./Reserve'))
 const key = 'giardini-di-bea:avvistamenti'
+const notesKey = 'giardini-di-bea:appunti'
 const speeds = [0.6, 1, 1.5] as const
 
 const isSpecies = (id: FocusId | null): id is Species =>
   !!id && (species as readonly string[]).includes(id)
 const isLandmark = (id: FocusId | null): id is Landmark =>
   !!id && (landmarks as readonly string[]).includes(id)
+const isNote = (id: FocusId | null): id is BeaNoteId =>
+  !!id && (beaNoteIds as readonly string[]).includes(id)
 
 function readSightings(): Species[] {
   try {
     const seen = JSON.parse(localStorage.getItem(key) ?? '[]')
     if (Array.isArray(seen)) return species.filter((id) => seen.includes(id))
+  } catch {
+    /* Local storage may be disabled in private tabs. */
+  }
+  return []
+}
+function readNotes(): BeaNoteId[] {
+  try {
+    const seen = JSON.parse(localStorage.getItem(notesKey) ?? '[]')
+    if (Array.isArray(seen)) return beaNoteIds.filter((id) => seen.includes(id))
   } catch {
     /* Local storage may be disabled in private tabs. */
   }
@@ -65,10 +89,13 @@ function Sound() {
   const ref = useRef<HTMLAudioElement>(null)
   const toggle = () => {
     const audio = ref.current!
-    if (!audio.paused) audio.pause()
-    else {
+    if (!audio.paused) {
+      audio.pause()
+      setSoundMuted(true)
+    } else {
       audio.volume = 0.55
       setError(false)
+      setSoundMuted(false)
       audio.play().catch(() => setError(true))
     }
   }
@@ -84,13 +111,14 @@ function Sound() {
         onPause={() => setPlaying(false)}
       />
       <button
+        type="button"
         className="tool"
         title={label}
         aria-label={label}
         aria-pressed={playing}
         onClick={toggle}
       >
-        {playing ? <Volume2 /> : <VolumeX />}
+        {playing ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
       </button>
       {error && (
         <span className="error" role="status">
@@ -100,17 +128,47 @@ function Sound() {
     </>
   )
 }
+function SeasonToggle({ season, cycle }: { season: Season; cycle: () => void }) {
+  const next = seasonOrder[(seasonOrder.indexOf(season) + 1) % seasonOrder.length]
+  const label = 'Stagione: ' + seasonLabels[season] + ' · Passa a ' + seasonLabels[next]
+  return (
+    <button
+      type="button"
+      className={'tool season-btn season-' + season}
+      title={label}
+      aria-label={label}
+      onClick={cycle}
+    >
+      {season === 'primavera' ? (
+        <Flower2 aria-hidden="true" />
+      ) : season === 'estate' ? (
+        <SunMedium aria-hidden="true" />
+      ) : season === 'autunno' ? (
+        <Leaf aria-hidden="true" />
+      ) : (
+        <Snowflake aria-hidden="true" />
+      )}
+    </button>
+  )
+}
 function MoodToggle({ mood, cycle }: { mood: Mood; cycle: () => void }) {
   const next = moodOrder[(moodOrder.indexOf(mood) + 1) % moodOrder.length]
   const label = 'Luce: ' + moodLabels[mood] + ' · Passa a ' + moodLabels[next]
   return (
     <button
+      type="button"
       className={'tool mood-btn mood-' + mood}
       title={label}
       aria-label={label}
       onClick={cycle}
     >
-      {mood === 'mattina' ? <Sun /> : mood === 'oro' ? <Sunset /> : <Moon />}
+      {mood === 'mattina' ? (
+        <Sun aria-hidden="true" />
+      ) : mood === 'oro' ? (
+        <Sunset aria-hidden="true" />
+      ) : (
+        <Moon aria-hidden="true" />
+      )}
     </button>
   )
 }
@@ -125,6 +183,7 @@ function Fullscreen() {
   const label = full ? 'Esci dallo schermo intero' : 'Schermo intero'
   return (
     <button
+      type="button"
       className="tool full"
       title={label}
       aria-label={label}
@@ -133,12 +192,24 @@ function Fullscreen() {
         else void document.documentElement.requestFullscreen()
       }}
     >
-      {full ? <Minimize /> : <Maximize />}
+      {full ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
     </button>
   )
 }
 type Choose = (id: Selection) => void
-function Journal({ seen, choose, close }: { seen: Species[]; choose: Choose; close: () => void }) {
+type JournalTab = 'animali' | 'appunti' | 'luoghi'
+function Journal({
+  seen,
+  foundNotes,
+  choose,
+  close,
+}: {
+  seen: Species[]
+  foundNotes: BeaNoteId[]
+  choose: Choose
+  close: () => void
+}) {
+  const [tab, setTab] = useState<JournalTab>('animali')
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -155,50 +226,124 @@ function Journal({ seen, choose, close }: { seen: Species[]; choose: Choose; clo
       }}
     >
       <div className="paper">
-        <button className="round close" aria-label="Chiudi diario" onClick={close}>
-          <X />
+        <button type="button" className="round close" aria-label="Chiudi diario" onClick={close}>
+          <X aria-hidden="true" />
         </button>
-        <BookOpen className="book" size={32} />
+        <BookOpen className="book" size={32} aria-hidden="true" />
         <h2 id="titolo">Diario della riserva</h2>
-        <p className="summary">
-          {seen.length === species.length
-            ? 'Hai incontrato tutti gli animali!'
-            : seen.length + ' di 6 animali avvistati'}
-        </p>
-        <div className="progress">
-          {species.map((id, i) => (
-            <i key={id} className={seen.length > i ? 'filled' : ''} />
-          ))}
+
+        <div className="journal-tabs" role="tablist" aria-label="Sezioni del diario">
+          <button
+            type="button"
+            id="tab-animali"
+            role="tab"
+            aria-selected={tab === 'animali'}
+            onClick={() => setTab('animali')}
+          >
+            Animali
+          </button>
+          <button
+            type="button"
+            id="tab-appunti"
+            role="tab"
+            aria-selected={tab === 'appunti'}
+            onClick={() => setTab('appunti')}
+          >
+            Appunti di Bea
+          </button>
+          <button
+            type="button"
+            id="tab-luoghi"
+            role="tab"
+            aria-selected={tab === 'luoghi'}
+            onClick={() => setTab('luoghi')}
+          >
+            Luoghi
+          </button>
         </div>
-        <div className="entries">
-          {species.map((id) => (
-            <button key={id} onClick={() => choose(id)}>
-              <Portrait id={id} />
-              <strong>{guide[id].name}</strong>
-              <span className={seen.includes(id) ? 'found' : ''}>
-                {seen.includes(id) ? (
-                  <>
-                    <Check size={14} /> Avvistato
-                  </>
-                ) : (
-                  'Da scoprire'
-                )}
-              </span>
-            </button>
-          ))}
+
+        <div role="tabpanel" aria-labelledby="tab-animali" hidden={tab !== 'animali'}>
+          <p className="summary">
+            {seen.length === species.length
+              ? 'Hai incontrato tutti gli animali!'
+              : seen.length + ' di 6 animali avvistati'}
+          </p>
+          <div className="progress">
+            {species.map((id, i) => (
+              <i key={id} className={seen.length > i ? 'filled' : ''} />
+            ))}
+          </div>
+          <div className="entries">
+            {species.map((id) => (
+              <button type="button" key={id} onClick={() => choose(id)}>
+                <Portrait id={id} />
+                <strong>{guide[id].name}</strong>
+                <span className={seen.includes(id) ? 'found' : ''}>
+                  {seen.includes(id) ? (
+                    <>
+                      <Check size={14} aria-hidden="true" /> Avvistato
+                    </>
+                  ) : (
+                    'Da scoprire'
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="tip">Scegli un animale o esplora la valle con un tocco.</p>
         </div>
-        <div className="places-section">
-          <p className="places-title">Luoghi da esplorare</p>
+
+        <div role="tabpanel" aria-labelledby="tab-appunti" hidden={tab !== 'appunti'}>
+          <p className="summary">
+            {foundNotes.length === beaNoteIds.length
+              ? 'Hai scoperto tutti gli appunti di Bea!'
+              : foundNotes.length + ' di 6 appunti di Bea trovati'}
+          </p>
+          <div className="progress progress-notes">
+            {beaNoteIds.map((id, i) => (
+              <i key={id} className={foundNotes.length > i ? 'filled' : ''} />
+            ))}
+          </div>
+          <div className="notes-list">
+            {beaNoteIds.map((id) => {
+              const info = beaNotes[id]
+              const found = foundNotes.includes(id)
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  className={found ? 'found' : ''}
+                  onClick={() => choose(id)}
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  <div className="note-meta">
+                    <strong>{info.title}</strong>
+                    <small>
+                      {info.object} · {info.place}
+                    </small>
+                  </div>
+                  <span className={found ? 'found' : ''}>
+                    {found ? <Check size={14} aria-hidden="true" /> : '✦'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="tip">Cerca le stelline dorate nascoste tra i prati e il ponte.</p>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-luoghi" hidden={tab !== 'luoghi'}>
+          <p className="summary">8 angoli incantati da scoprire nella valle</p>
           <div className="places">
             {landmarks.map((id) => (
-              <button key={id} onClick={() => choose(id)}>
-                <MapPin size={14} />
+              <button type="button" key={id} onClick={() => choose(id)}>
+                <MapPin size={14} aria-hidden="true" />
                 <span>{landmarkGuide[id].name}</span>
               </button>
             ))}
           </div>
+          <p className="tip">Tocca l’acqua, i soffioni o i congegni per suonare la valle.</p>
         </div>
-        <p className="tip">Scegli un animale o un luogo per osservarlo da vicino.</p>
       </div>
     </dialog>
   )
@@ -216,25 +361,83 @@ function Details({
     const { title, latin, place, note } = guide[id]
     return (
       <article className="details" aria-live="polite">
-        <button className="round close" aria-label="Torna alla riserva" onClick={() => choose(null)}>
-          <X />
+        <button
+          type="button"
+          className="round close"
+          aria-label="Torna alla riserva"
+          onClick={() => choose(null)}
+        >
+          <X aria-hidden="true" />
         </button>
         <div className="location">
-          <MapPin size={16} />
+          <MapPin size={16} aria-hidden="true" />
           {place}
         </div>
         <h2>{title}</h2>
         <i>{latin}</i>
         <p>{note}</p>
         <div className="pager">
-          <button className="round" aria-label="Animale precedente" onClick={() => step(-1)}>
-            <ChevronLeft />
+          <button
+            type="button"
+            className="round"
+            aria-label="Animale precedente"
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft aria-hidden="true" />
           </button>
           <b>
             0{species.indexOf(id) + 1} <span>/ 06</span>
           </b>
-          <button className="round" aria-label="Animale successivo" onClick={() => step(1)}>
-            <ChevronRight />
+          <button
+            type="button"
+            className="round"
+            aria-label="Animale successivo"
+            onClick={() => step(1)}
+          >
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+      </article>
+    )
+  }
+  if (isNote(id)) {
+    const { title, object, place, note } = beaNotes[id]
+    return (
+      <article className="details note-card" aria-live="polite">
+        <button
+          type="button"
+          className="round close"
+          aria-label="Torna alla riserva"
+          onClick={() => choose(null)}
+        >
+          <X aria-hidden="true" />
+        </button>
+        <div className="location note-location">
+          <Sparkles size={15} aria-hidden="true" />
+          Appunto di Bea · {place}
+        </div>
+        <h2>{title}</h2>
+        <i>{object}</i>
+        <p>{note}</p>
+        <div className="pager">
+          <button
+            type="button"
+            className="round"
+            aria-label="Appunto precedente"
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <b>
+            0{beaNoteIds.indexOf(id) + 1} <span>/ 0{beaNoteIds.length}</span>
+          </b>
+          <button
+            type="button"
+            className="round"
+            aria-label="Appunto successivo"
+            onClick={() => step(1)}
+          >
+            <ChevronRight aria-hidden="true" />
           </button>
         </div>
       </article>
@@ -243,25 +446,40 @@ function Details({
   const { title, subtitle, place, note } = landmarkGuide[id]
   return (
     <article className="details" aria-live="polite">
-      <button className="round close" aria-label="Torna alla riserva" onClick={() => choose(null)}>
-        <X />
+      <button
+        type="button"
+        className="round close"
+        aria-label="Torna alla riserva"
+        onClick={() => choose(null)}
+      >
+        <X aria-hidden="true" />
       </button>
       <div className="location">
-        <MapPin size={16} />
+        <MapPin size={16} aria-hidden="true" />
         {place}
       </div>
       <h2>{title}</h2>
       <i>{subtitle}</i>
       <p>{note}</p>
       <div className="pager">
-        <button className="round" aria-label="Luogo precedente" onClick={() => step(-1)}>
-          <ChevronLeft />
+        <button
+          type="button"
+          className="round"
+          aria-label="Luogo precedente"
+          onClick={() => step(-1)}
+        >
+          <ChevronLeft aria-hidden="true" />
         </button>
         <b>
           0{landmarks.indexOf(id) + 1} <span>/ 0{landmarks.length}</span>
         </b>
-        <button className="round" aria-label="Luogo successivo" onClick={() => step(1)}>
-          <ChevronRight />
+        <button
+          type="button"
+          className="round"
+          aria-label="Luogo successivo"
+          onClick={() => step(1)}
+        >
+          <ChevronRight aria-hidden="true" />
         </button>
       </div>
     </article>
@@ -286,12 +504,14 @@ function JourneyBar({
 }) {
   const chapter = journeyChapters[chapterIdx] ?? journeyChapters[0]
   const speedLabel = speed === 1 ? '1×' : speed + '×'
+  const num = String(chapterIdx + 1).padStart(2, '0')
+  const total = String(journeyChapters.length).padStart(2, '0')
   return (
     <aside className="journey-bar" aria-label="Controlli viaggio lento">
       <div className="journey-copy">
         <div className="journey-meta">
           <span>
-            0{chapterIdx + 1} / 0{journeyChapters.length}
+            {num} / {total}
           </span>
           <i>Viaggio lento</i>
         </div>
@@ -300,14 +520,16 @@ function JourneyBar({
       </div>
       <div className="journey-controls">
         <button
+          type="button"
           className="round"
           aria-label={playing ? 'Metti in pausa il viaggio' : 'Riprendi il viaggio'}
           title={playing ? 'Pausa' : 'Riprendi'}
           onClick={onTogglePlay}
         >
-          {playing ? <Pause /> : <Play />}
+          {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         </button>
         <button
+          type="button"
           className="speed-pill"
           aria-label={'Velocità viaggio ' + speedLabel}
           title="Cambia velocità"
@@ -316,20 +538,22 @@ function JourneyBar({
           {speedLabel}
         </button>
         <button
+          type="button"
           className="round"
           aria-label="Tappa successiva"
           title="Tappa successiva"
           onClick={onNext}
         >
-          <SkipForward />
+          <SkipForward aria-hidden="true" />
         </button>
         <button
+          type="button"
           className="round journey-exit"
           aria-label="Esci dal viaggio lento"
           title="Esci dal viaggio"
           onClick={onExit}
         >
-          <X />
+          <X aria-hidden="true" />
         </button>
       </div>
     </aside>
@@ -339,10 +563,12 @@ function App() {
   const [selected, setSelected] = useState<Selection>(null)
   const [reset, setReset] = useState(0)
   const [seen, setSeen] = useState(readSightings)
+  const [foundNotes, setFoundNotes] = useState(readNotes)
   const [diary, setDiary] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [mood, setMood] = useState<Mood>('mattina')
+  const [season, setSeason] = useState<Season>('primavera')
   const [journey, setJourney] = useState(false)
   const [journeyPlaying, setJourneyPlaying] = useState(true)
   const [speedIdx, setSpeedIdx] = useState(1)
@@ -358,6 +584,7 @@ function App() {
     setDirty(false)
     setReset((k) => k + 1)
     if (isSpecies(id)) setSeen((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    if (isNote(id)) setFoundNotes((prev) => (prev.includes(id) ? prev : [...prev, id]))
   }, [])
   const toggleJourney = useCallback(() => {
     setDiary(false)
@@ -375,11 +602,19 @@ function App() {
   const cycleMood = useCallback(() => {
     setMood((cur) => moodOrder[(moodOrder.indexOf(cur) + 1) % moodOrder.length])
   }, [])
+  const cycleSeason = useCallback(() => {
+    setSeason((cur) => seasonOrder[(seasonOrder.indexOf(cur) + 1) % seasonOrder.length])
+  }, [])
   const step = useCallback(
     (by: number) => {
       if (isLandmark(selected)) {
         const cur = landmarks.indexOf(selected)
         choose(landmarks[(cur + by + landmarks.length) % landmarks.length])
+        return
+      }
+      if (isNote(selected)) {
+        const cur = beaNoteIds.indexOf(selected)
+        choose(beaNoteIds[(cur + by + beaNoteIds.length) % beaNoteIds.length])
         return
       }
       const cur = isSpecies(selected) ? species.indexOf(selected) : by > 0 ? -1 : 0
@@ -394,6 +629,13 @@ function App() {
       /* Retain sightings for this visit. */
     }
   }, [seen])
+  useEffect(() => {
+    try {
+      localStorage.setItem(notesKey, JSON.stringify(foundNotes))
+    } catch {
+      /* Retain notes for this visit. */
+    }
+  }, [foundNotes])
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (diary) return
@@ -419,6 +661,7 @@ function App() {
     selected ? 'near' : '',
     journey ? 'voyaging' : '',
     mood === 'tramonto' ? 'twilight' : '',
+    season === 'inverno' ? 'winter' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -432,6 +675,8 @@ function App() {
             <Reserve
               selected={selected}
               mood={mood}
+              season={season}
+              foundNotes={foundNotes}
               journey={journey}
               journeyPlaying={journeyPlaying}
               journeySpeed={speeds[speedIdx]}
@@ -447,30 +692,42 @@ function App() {
       )}
       <div className="shade" />
       <header>
-        <button className="brand" onClick={() => choose(null)} title="Vista della riserva">
+        <button
+          type="button"
+          className="brand"
+          onClick={() => choose(null)}
+          title="Vista della riserva"
+        >
           <img alt="" src="./simbolo.svg" />
           <div>
             <h1>Giardini di Bea</h1>
             <span>Riserva naturale</span>
           </div>
         </button>
-        <div className="tools">
+        <div className="tools" role="toolbar" aria-label="Controlli della riserva">
+          {supports3D && <SeasonToggle season={season} cycle={cycleSeason} />}
           {supports3D && <MoodToggle mood={mood} cycle={cycleMood} />}
           {supports3D && (
             <button
+              type="button"
               className={'tool voyage' + (journey ? ' active' : '')}
               onClick={toggleJourney}
               aria-label={journey ? 'Interrompi viaggio lento' : 'Avvia viaggio lento'}
               aria-pressed={journey}
               title={journey ? 'Interrompi viaggio lento' : 'Viaggio lento nella valle'}
             >
-              <Route />
+              <Route aria-hidden="true" />
               <span>Viaggio</span>
             </button>
           )}
           <Sound />
-          <button className="tool journal" onClick={() => setDiary(true)} aria-label="Apri diario">
-            <BookOpen />
+          <button
+            type="button"
+            className="tool journal"
+            onClick={() => setDiary(true)}
+            aria-label="Apri diario"
+          >
+            <BookOpen aria-hidden="true" />
             <span>Diario</span>
           </button>
         </div>
@@ -490,17 +747,23 @@ function App() {
         <div className="bottom">
           {!selected &&
             (dirty ? (
-              <button className="hint" onClick={() => choose(null)}>
-                <Compass /> Ricentra la vista
+              <button type="button" className="hint" onClick={() => choose(null)}>
+                <Compass aria-hidden="true" /> Ricentra la vista
               </button>
             ) : (
               <span className="hint">
-                <Hand /> {supports3D ? 'Trascina per esplorare' : 'Scegli un animale'}
+                <Hand aria-hidden="true" />{' '}
+                {supports3D ? 'Tocca e trascina la valle' : 'Scegli un animale'}
               </span>
             ))}
           <nav aria-label="Esplora la riserva">
             {[null, ...species].map((id) => (
-              <button key={id ?? 'home'} onClick={() => choose(id)} aria-pressed={selected === id}>
+              <button
+                type="button"
+                key={id ?? 'home'}
+                onClick={() => choose(id)}
+                aria-pressed={selected === id}
+              >
                 <Portrait id={id} />
                 <span>{id ? guide[id].name : 'Riserva'}</span>
               </button>
@@ -509,7 +772,14 @@ function App() {
         </div>
       )}
       <Fullscreen />
-      {diary && <Journal seen={seen} choose={choose} close={() => setDiary(false)} />}
+      {diary && (
+        <Journal
+          seen={seen}
+          foundNotes={foundNotes}
+          choose={choose}
+          close={() => setDiary(false)}
+        />
+      )}
     </main>
   )
 }
