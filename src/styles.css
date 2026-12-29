@@ -203,8 +203,9 @@ svg {
     transform 0.22s;
 }
 
-/* Proximity-only floating chick labels (Leo & Bea) */
-.chick-label {
+/* Proximity-only floating chick & cat labels (Leo, Bea, Gigio, Loki, Eagle) */
+.chick-label,
+.cat-label {
   position: absolute;
   left: 0;
   top: 0;
@@ -226,7 +227,8 @@ svg {
   visibility: hidden;
   opacity: 0;
 }
-.chick-label i {
+.chick-label i,
+.cat-label i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -249,6 +251,33 @@ svg {
 .chick-bea i {
   background: #f7ca2c;
   box-shadow: 0 0 0 1.5px #f0821d66;
+}
+.cat-gigio {
+  background: #fffdf5eb;
+  color: #1d2228;
+  border: 1.5px solid #3b3d4580;
+}
+.cat-gigio i {
+  background: #3b3d45;
+  box-shadow: 0 0 0 1.5px #c8d64baa;
+}
+.cat-loki {
+  background: #f5fcffeb;
+  color: #183242;
+  border: 1.5px solid #48b9e699;
+}
+.cat-loki i {
+  background: #48c6f2;
+  box-shadow: 0 0 0 1.5px #8a837a66;
+}
+.cat-eagle {
+  background: #fff8f0ed;
+  color: #36251b;
+  border: 1.5px solid #6e553e99;
+}
+.cat-eagle i {
+  background: #4e3828;
+  box-shadow: 0 0 0 1.5px #e68a5c88;
 }
 
 .shade {
@@ -1025,7 +1054,8 @@ h1 {
     width: 34px;
     height: 34px;
   }
-  .chick-label {
+  .chick-label,
+  .cat-label {
     font-size: 11.5px;
     padding: 2.5px 8px 2.5px 6px;
   }

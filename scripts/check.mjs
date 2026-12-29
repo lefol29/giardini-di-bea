@@ -50,7 +50,7 @@ async function verify(webgl) {
     assert.equal(await p.locator('.dock-panel').isVisible(), false)
     await p.locator('.dock-pill').tap()
     await p.locator('.dock-panel').waitFor()
-    assert.equal(await p.locator('.dock-items button').count(), 12)
+    assert.equal(await p.locator('.dock-items button').count(), 15)
     assert.equal(await p.locator('.dock-title strong').textContent(), 'Animali')
 
     await p.getByRole('button', { name: 'Categoria successiva' }).tap()
@@ -70,15 +70,26 @@ async function verify(webgl) {
     // Cycle back to Animali & open Leo & Bea + assert feeding button
     await p.getByRole('button', { name: 'Categoria successiva' }).tap()
     assert.equal(await p.locator('.dock-title strong').textContent(), 'Animali')
-    await p.locator('.dock-items button').filter({ hasText: 'Leo & Bea' }).tap()
-    assert.equal(await p.locator('.details h2').textContent(), 'Leo e Bea')
-    await p.locator('.feed-btn').waitFor()
-    await p.locator('.feed-btn').tap()
-    assert.equal(
-      (await p.locator('.feed-btn span').textContent())?.trim(),
-      'Gnam! Gli piace!',
-    )
-    await p.keyboard.press('Escape')
+    for (const [chip, title] of [
+      ['Leo & Bea', 'Leo e Bea'],
+      ['Cavalli', 'Cavalli bianchi'],
+      ['Gigio & Loki', 'Gigio e Loki'],
+      ['Eagle', 'Eagle'],
+    ]) {
+      await p.locator('.dock-items button').filter({ hasText: chip }).tap()
+      assert.equal(await p.locator('.details h2').textContent(), title)
+      await p.locator('.feed-btn').waitFor()
+      await p.locator('.feed-btn').tap()
+      assert.equal(
+        (await p.locator('.feed-btn span').textContent())?.trim(),
+        'Gnam! Gli piace!',
+      )
+      await p.keyboard.press('Escape')
+      if (chip !== 'Eagle') {
+        await p.locator('.dock-pill').tap()
+        await p.locator('.dock-panel').waitFor()
+      }
+    }
 
     // Sentiero oval gravel trail stepping (WebGL mode)
     if (webgl) {

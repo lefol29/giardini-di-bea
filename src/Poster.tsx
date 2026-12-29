@@ -43,6 +43,9 @@ const extraCoords: Record<ExtraSpecies, [number, number, number, number]> = {
   martin: [0.44, 0.63, 0.42, 0.58],
   riccio: [0.8, 0.36, 0.88, 0.4],
   pulcini: [0.68, 0.29, 0.75, 0.34],
+  cavalli: [0.76, 0.32, 0.83, 0.37],
+  gatti: [0.71, 0.31, 0.78, 0.36],
+  eagle: [0.69, 0.23, 0.76, 0.28],
 }
 const zoneCoords: Record<ZoneId, [number, number, number, number]> = {
   baita: [0.7, 0.27, 0.77, 0.33],

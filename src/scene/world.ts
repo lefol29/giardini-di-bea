@@ -409,6 +409,22 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       }
       return true
     }
+    if (meta.kind === 'cat') {
+      const pos = expansions.trigger('cat', meta.id, -1, t)
+      if (pos) {
+        attractPos.set(pos[0], pos[1] + 0.75, pos[2])
+        attractStrength = Math.max(attractStrength, 0.72)
+      }
+      return true
+    }
+    if (meta.kind === 'horse') {
+      const pos = expansions.trigger('horse', '', meta.idx, t)
+      if (pos) {
+        attractPos.set(pos[0], pos[1] + 1.35, pos[2])
+        attractStrength = Math.max(attractStrength, 0.78)
+      }
+      return true
+    }
     return false
   }
 
@@ -838,6 +854,7 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     feedAnimal,
     getNotePos: expansions.getNotePos,
     getChickPositions: expansions.getChickPositions,
+    getCatPositions: expansions.getCatPositions,
     getExtraAnimalPos: expansions.getExtraAnimalPos,
   }
 }

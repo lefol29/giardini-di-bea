@@ -271,7 +271,303 @@ export function animal(id: Species, variant = 0) {
   return { root, head, tail, wings }
 }
 
-export type ExtraAnimalKind = 'lontra' | 'coniglio' | 'tartaruga' | 'martin' | 'riccio' | 'pulcino'
+export type ExtraAnimalKind =
+  | 'lontra'
+  | 'coniglio'
+  | 'tartaruga'
+  | 'martin'
+  | 'riccio'
+  | 'pulcino'
+  | 'cavallo'
+  | 'gatto'
+
+function buildHorse(b: Batch, h: Batch, t: Batch, variant = 0) {
+  const coat = variant === 0 ? '#faf9f5' : '#f4f1e8'
+  const shadeCoat = variant === 0 ? '#efece4' : '#e8e3d6'
+  const mane = variant === 0 ? '#ebe6dc' : '#ffffff'
+  const muzzle = variant === 0 ? '#e3d3cc' : '#dfd0c8'
+  const hoof = variant === 0 ? '#696c76' : '#777a84'
+  const innerEar = '#f3b7c1'
+  const maneSide = variant ? -1 : 1
+
+  // 4 slender legs resting cleanly on y = 0
+  for (const s of sides) {
+    for (const zLeg of [0.42, -0.44]) {
+      const lx = s * (zLeg > 0 ? 0.21 : 0.23)
+      b.tube(hoof, [lx, 0.055, zLeg], 0.068, 0.078, 0.11, 7)
+      b.tube(coat, [lx, 0.26, zLeg], 0.06, 0.07, 0.34, 7)
+      b.ball(shadeCoat, [lx, 0.43, zLeg], [0.068, 0.068, 0.068], undefined, 1)
+      b.tube(coat, [lx, 0.62, zLeg - (zLeg < 0 ? 0.03 : 0)], 0.088, 0.068, 0.38, 7)
+    }
+  }
+
+  // Graceful rounded torso, chest & haunches
+  b.ball(coat, [0, 0.88, 0.0], [0.36, 0.34, 0.68], undefined, 2, 0.2)
+  b.ball(coat, [0, 0.9, 0.36], [0.34, 0.33, 0.34], undefined, 2, 0.18)
+  b.ball(coat, [0, 0.93, -0.4], [0.35, 0.34, 0.36], undefined, 2, 0.18)
+
+  // Forward-angled neck
+  b.stick(coat, [0, 1.0, 0.4], [0, 1.5, 0.66], 0.24, 0.175, 8)
+  b.ball(shadeCoat, [0, 1.06, 0.44], [0.22, 0.22, 0.22], undefined, 1)
+
+  // 5 flowing mane tufts cascading along the neck ridge
+  for (let i = 0; i < 5; i++) {
+    const u = i / 4
+    const my = 1.08 + u * 0.44
+    const mz = 0.26 + u * 0.31
+    b.ball(
+      mane,
+      [maneSide * (0.08 + (i % 2) * 0.025), my, mz],
+      [0.095, 0.145, 0.115],
+      [0.45, 0, maneSide * 0.32],
+      1,
+    )
+  }
+
+  // Head in local coords around neck top pivot [0, 1.50, 0.66]
+  h.ball(coat, [0, 0.02, 0.04], [0.195, 0.2, 0.24], [0.2, 0, 0], 2, 0.16)
+  h.tube(coat, [0, -0.05, 0.26], 0.105, 0.155, 0.36, 8, [pi / 2 + 0.34, 0, 0], 0.14)
+  h.ball(muzzle, [0, -0.12, 0.41], [0.12, 0.11, 0.12], undefined, 2, 0.12)
+  // Soft nostrils & gentle smile
+  for (const s of sides) {
+    h.ball('#5a4340', [s * 0.05, -0.09, 0.5], [0.02, 0.024, 0.016], undefined, 0)
+    h.ball(blush, [s * 0.155, -0.04, 0.19], [0.048, 0.028, 0.02], [0, s * 0.48, 0], 0)
+  }
+  smile(h, 0, -0.165, 0.485, 0.055, 0.022, 0.01)
+  // Expressive glossy dark eyes with crisp white catchlights
+  eyes(h, 0.145, 0.06, 0.15, 0.052)
+  // Forelock mane tuft between alert pointed ears
+  h.ball(mane, [maneSide * 0.02, 0.19, 0.16], [0.085, 0.12, 0.1], [0.55, 0, maneSide * 0.2], 1)
+  for (const s of sides) {
+    h.tube(coat, [s * 0.12, 0.25, -0.02], 0.015, 0.058, 0.22, 5, [-0.14, 0, -s * 0.2])
+    h.tube(innerEar, [s * 0.12, 0.24, 0.016], 0.008, 0.032, 0.14, 4, [-0.14, 0, -s * 0.2])
+  }
+
+  // Flowing snowy tail pivoting from rump [0, 1.04, -0.66]
+  t.ball(mane, [0, -0.05, -0.07], [0.11, 0.14, 0.11], [0.45, 0, 0], 1)
+  t.stick(mane, [0, -0.06, -0.08], [0, -0.34, -0.19], 0.095, 0.12, 7)
+  t.ball(mane, [0, -0.45, -0.22], [0.12, 0.2, 0.11], [0.22, 0, 0], 1)
+  t.tube(mane, [0, -0.62, -0.26], 0.02, 0.09, 0.22, 6, [pi + 0.18, 0, 0])
+
+  return { headY: 1.5, headZ: 0.66, tailPos: [0, 1.04, -0.66] as XYZ }
+}
+
+function addWhiskers(h: Batch, zBase: number, yBase: number, col: string, len = 0.22, spread = 0.04) {
+  for (const s of sides) {
+    h.stick(col, [s * 0.1, yBase + 0.01, zBase], [s * (0.1 + len), yBase + spread, zBase - 0.04], 0.009, 0.006, 4)
+    h.stick(col, [s * 0.1, yBase - 0.02, zBase], [s * (0.1 + len), yBase - spread * 0.8, zBase - 0.03], 0.009, 0.006, 4)
+  }
+}
+
+function buildCat(b: Batch, h: Batch, t: Batch, variant = 0) {
+  // variant 0 = Gigio (black/charcoal & white tuxedo, yellow-green eyes)
+  // variant 1 = Loki (plump light silver-grey & cream tabby, super bright icy-blue eyes)
+  // variant 2 = Eagle (fluffy brown/charcoal tabby & white rooftop guardian with grumpy smorfia)
+  const isGigio = variant === 0
+  const isLoki = variant === 1
+  const mainCol = isGigio ? '#3b3d45' : isLoki ? '#c6bfb5' : '#362d27'
+  const fluffCol = isGigio ? '#474a54' : isLoki ? '#8a837a' : '#6e553e'
+  const warmCol = isLoki ? '#efe8d9' : '#8a6c4e'
+  const whiteCol = isLoki ? '#efe8d9' : isGigio ? '#faf9f5' : '#f6f3ec'
+  const noseCol = isGigio ? '#f293a6' : isLoki ? '#eb8f9a' : '#e099a3'
+  const wScale = isLoki ? 1.12 : isGigio ? 1.0 : 1.08
+
+  // Plump seated body resting cleanly on y = 0
+  b.ball(mainCol, [0, 0.28, -0.04], [0.34 * wScale, 0.3, 0.34 * wScale], undefined, 2, 0.22)
+  b.ball(whiteCol, [0, 0.27, 0.14], [0.24 * wScale, 0.24, 0.2 * wScale], undefined, 1, 0.16)
+  // Extra tabby patches for Loki / fluffy haunches for Eagle
+  if (isLoki) {
+    for (const s of sides) {
+      b.ball(fluffCol, [s * 0.28, 0.34, -0.08], [0.14, 0.12, 0.22], [0.2, 0, s * 0.35], 1)
+      b.ball(fluffCol, [s * 0.2, 0.42, -0.2], [0.12, 0.08, 0.14], undefined, 0)
+    }
+    b.ball(warmCol, [0, 0.22, 0.22], [0.22, 0.17, 0.12], undefined, 1)
+  } else if (!isGigio) {
+    // Eagle's shaggy chestnut-brown fluff & big snow-white chest mane/ruff
+    b.ball(fluffCol, [0, 0.38, -0.1], [0.38, 0.24, 0.32], undefined, 1, 0.26)
+    b.ball(whiteCol, [0, 0.43, 0.16], [0.29, 0.19, 0.22], undefined, 1, 0.22)
+    for (const s of sides) {
+      b.ball(warmCol, [s * 0.33, 0.28, -0.06], [0.14, 0.18, 0.22], [0.15, 0, -s * 0.25], 1)
+      b.ball(fluffCol, [s * 0.26, 0.47, 0.04], [0.13, 0.13, 0.16], [0, 0, -s * 0.35], 1)
+    }
+  } else {
+    // Gigio crisp tuxedo white chest bib
+    b.ball(whiteCol, [0, 0.43, 0.14], [0.2, 0.17, 0.16], undefined, 1)
+  }
+
+  // Front legs & rear haunches + cute paws resting on y = 0
+  for (const s of sides) {
+    const legCol = isGigio ? mainCol : isLoki ? mainCol : fluffCol
+    b.tube(legCol, [s * 0.14, 0.18, 0.2], 0.072, 0.078, 0.28, 7)
+    b.ball(isLoki ? mainCol : whiteCol, [s * 0.14, 0.055, 0.24], [0.088, 0.058, 0.105], undefined, 1)
+    b.ball(isLoki ? mainCol : isGigio ? mainCol : fluffCol, [s * 0.27 * wScale, 0.14, -0.08], [0.15, 0.15, 0.18], undefined, 1)
+    b.ball(isLoki ? warmCol : whiteCol, [s * 0.25 * wScale, 0.055, 0.06], [0.085, 0.055, 0.115], undefined, 1)
+  }
+
+  // Head in local coords around [0, 0.60, 0.14]
+  h.ball(mainCol, [0, 0, 0], [0.29 * (isLoki ? 1.05 : isGigio ? 1.0 : 1.08), 0.245, 0.25], undefined, 2, 0.18)
+
+  if (isGigio) {
+    // Tuxedo white muzzle (inverted-V) + narrow vertical blaze between eyes
+    h.ball(whiteCol, [0, -0.085, 0.18], [0.15, 0.105, 0.11], undefined, 2)
+    h.box(whiteCol, [0, 0.025, 0.235], [0.075, 0.135, 0.045])
+    h.ball(whiteCol, [0, -0.11, 0.205], [0.095, 0.055, 0.06], undefined, 1)
+    // Ears with dusty-pink interior
+    for (const s of sides) {
+      h.tube(mainCol, [s * 0.17, 0.24, -0.02], 0.015, 0.088, 0.22, 5, [-0.08, 0, -s * 0.22])
+      h.tube('#d99ca6', [s * 0.165, 0.23, 0.028], 0.008, 0.05, 0.14, 4, [-0.08, 0, -s * 0.22])
+      // Bright yellow-green eyes
+      h.ball('#c8d64b', [s * 0.115, 0.045, 0.215], [0.052, 0.052, 0.028], [0, s * 0.2, 0], 1)
+      h.ball('#18191e', [s * 0.115, 0.045, 0.23], [0.028, 0.036, 0.022], [0, s * 0.2, 0], 1)
+      h.ball('#ffffff', [s * 0.115 - 0.015, 0.062, 0.254], [0.014, 0.014, 0.01], undefined, 0)
+    }
+    h.ball(noseCol, [0, -0.032, 0.268], [0.038, 0.026, 0.022], undefined, 1)
+    smile(h, -0.035, -0.08, 0.268, 0.036, 0.02, 0.009)
+    smile(h, 0.035, -0.08, 0.268, 0.036, 0.02, 0.009)
+    addWhiskers(h, 0.21, -0.06, '#faf9f5', 0.21, 0.038)
+  } else if (isLoki) {
+    // Soft cream cheeks & muzzle + 3 tiny dark tabby ticks on forehead
+    h.ball(warmCol, [0, -0.075, 0.165], [0.175, 0.105, 0.11], undefined, 2)
+    for (const s of sides) {
+      h.ball(fluffCol, [s * 0.19, 0.02, 0.09], [0.11, 0.1, 0.12], undefined, 1)
+    }
+    for (const tx of [-0.055, 0, 0.055]) {
+      h.box('#5c5753', [tx, 0.155, 0.175], [0.024, 0.09, 0.03], [0.35, 0, tx * 1.5])
+    }
+    // Pointed light-grey ears with dark charcoal tips & cream inner ear
+    for (const s of sides) {
+      h.tube(mainCol, [s * 0.18, 0.23, -0.02], 0.015, 0.088, 0.21, 5, [-0.08, 0, -s * 0.24])
+      h.tube('#3c3938', [s * 0.2, 0.295, -0.03], 0.012, 0.04, 0.09, 5, [-0.08, 0, -s * 0.24])
+      h.tube('#efe8d9', [s * 0.175, 0.22, 0.026], 0.008, 0.046, 0.13, 4, [-0.08, 0, -s * 0.24])
+      // SUPER BRIGHT ICY-BLUE EYES (unmistakable occhi azzurrissimi!)
+      h.ball('#2c282b', [s * 0.118, 0.045, 0.212], [0.068, 0.064, 0.028], [0, s * 0.2, 0], 1)
+      h.ball('#54ccf7', [s * 0.118, 0.045, 0.224], [0.058, 0.056, 0.028], [0, s * 0.2, 0], 1)
+      h.ball('#9beeff', [s * 0.118, 0.038, 0.235], [0.042, 0.04, 0.02], [0, s * 0.2, 0], 1)
+      h.ball('#11161c', [s * 0.118, 0.045, 0.244], [0.024, 0.036, 0.018], [0, s * 0.2, 0], 1)
+      h.ball('#ffffff', [s * 0.118 - 0.016, 0.066, 0.26], [0.017, 0.017, 0.012], undefined, 0)
+    }
+    h.ball(noseCol, [0, -0.032, 0.266], [0.036, 0.025, 0.022], undefined, 1)
+    smile(h, -0.035, -0.08, 0.266, 0.036, 0.02, 0.009)
+    smile(h, 0.035, -0.08, 0.266, 0.036, 0.02, 0.009)
+    addWhiskers(h, 0.21, -0.06, '#f6f3ec', 0.21, 0.036)
+  } else {
+    // Eagle: extra-fluffy cheek ruffs, white inverted-V blaze & muzzle, airplane ears & GRUMPY SMORFIA!
+    for (const s of sides) {
+      h.ball(fluffCol, [s * 0.22, -0.05, 0.02], [0.145, 0.135, 0.135], [0, 0, -s * 0.22], 1)
+      h.ball(warmCol, [s * 0.25, -0.09, 0.06], [0.095, 0.09, 0.1], undefined, 1)
+    }
+    h.ball(whiteCol, [0, -0.09, 0.175], [0.165, 0.11, 0.12], undefined, 2)
+    h.box(whiteCol, [0, 0.015, 0.225], [0.082, 0.12, 0.05])
+    // Airplane-angled guardian ears with cream interior fluff
+    for (const s of sides) {
+      h.tube('#3b312a', [s * 0.22, 0.2, -0.02], 0.018, 0.095, 0.24, 5, [-0.08, 0, -s * 0.38])
+      h.tube('#f0e8da', [s * 0.21, 0.195, 0.03], 0.009, 0.05, 0.14, 4, [-0.08, 0, -s * 0.38])
+      // Narrowed half-lidded squinting eyes + heavy slanted furrowed brow ridges
+      h.ball('#4b4228', [s * 0.118, 0.032, 0.232], [0.056, 0.034, 0.026], [0, s * 0.18, 0], 1)
+      h.ball('#1b1815', [s * 0.118, 0.028, 0.248], [0.03, 0.026, 0.022], [0, s * 0.18, 0], 1)
+      h.ball('#ffffff', [s * 0.118 - 0.012, 0.036, 0.264], [0.012, 0.011, 0.008], undefined, 0)
+      // Slanted angry/unimpressed brow tilted DOWN toward the nose
+      h.box('#42352b', [s * 0.114, 0.072, 0.256], [0.142, 0.044, 0.044], [0.12, s * 0.15, s * 0.34])
+    }
+    // Subtle forehead furrow mark
+    h.box('#2a211c', [0, 0.092, 0.252], [0.026, 0.068, 0.028])
+    h.ball(noseCol, [0, -0.038, 0.292], [0.044, 0.029, 0.026], undefined, 1)
+    // Signature asymmetrical grumpy smorfia placed clearly IN FRONT of muzzle (z=0.298..0.308)
+    h.stick('#2a211c', [-0.092, -0.128, 0.294], [-0.008, -0.092, 0.308], 0.016, 0.015, 5)
+    h.stick('#2a211c', [-0.008, -0.092, 0.308], [0.088, -0.112, 0.294], 0.015, 0.014, 5)
+    addWhiskers(h, 0.24, -0.072, '#faf9f5', 0.27, 0.042)
+  }
+
+  // Tail in local coords around [0, 0.18, -0.30]
+  if (isGigio) {
+    t.stick(mainCol, [0, 0, 0], [0.0, 0.18, -0.26], 0.072, 0.062, 6)
+    t.stick(mainCol, [0, 0.18, -0.26], [0.06, 0.36, -0.34], 0.062, 0.048, 6)
+    t.ball(mainCol, [0.08, 0.39, -0.35], [0.055, 0.055, 0.055], undefined, 1)
+  } else if (isLoki) {
+    t.stick(mainCol, [0, 0, 0], [0.0, 0.1, -0.18], 0.08, 0.074, 6)
+    t.stick(fluffCol, [0, 0.1, -0.18], [0.0, 0.2, -0.32], 0.074, 0.068, 6)
+    t.stick(mainCol, [0, 0.2, -0.32], [0.0, 0.28, -0.44], 0.066, 0.058, 6)
+    t.ball('#2b292c', [0, 0.31, -0.48], [0.062, 0.062, 0.068], undefined, 1)
+  } else {
+    // Extra-fluffy dark brown & chestnut plumed tail
+    t.ball(fluffCol, [0, 0.1, -0.14], [0.115, 0.115, 0.14], [0.4, 0, 0], 1)
+    t.ball(mainCol, [0, 0.22, -0.28], [0.125, 0.125, 0.16], [0.3, 0, 0], 1)
+    t.ball(warmCol, [0, 0.36, -0.38], [0.105, 0.11, 0.14], [0.15, 0, 0], 1)
+  }
+
+  return { headY: 0.6, headZ: 0.14, tailPos: [0, 0.18, -0.3] as XYZ }
+}
+
+export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
+  const root = new T.Group()
+  const b = new Batch(),
+    h = new Batch(),
+    t = new Batch()
+  let headY = 0.5
+  let headZ = 0
+  let tailPos: XYZ = [0, 0, 0]
+  if (kind === 'lontra') headY = buildOtter(b, h, t)
+  else if (kind === 'coniglio') headY = buildBunny(b, h, t, variant)
+  else if (kind === 'tartaruga') headY = buildTurtle(b, h)
+  else if (kind === 'martin') headY = buildKingfisher(b, h)
+  else if (kind === 'pulcino') headY = buildChick(b, h, t, variant)
+  else if (kind === 'cavallo') {
+    const p = buildHorse(b, h, t, variant)
+    headY = p.headY
+    headZ = p.headZ
+    tailPos = p.tailPos
+  } else if (kind === 'gatto') {
+    const p = buildCat(b, h, t, variant)
+    headY = p.headY
+    headZ = p.headZ
+    tailPos = p.tailPos
+  } else headY = buildHedgehog(b, h)
+
+  const body = b.mesh(),
+    head = h.mesh(),
+    tail = t.vertex.length ? t.mesh() : new T.Group()
+  head.position.set(0, headY, headZ)
+  tail.position.set(...tailPos)
+  root.add(body, head, tail)
+
+  const wings: T.Mesh[] = []
+  if (kind === 'martin') {
+    for (const s of sides) {
+      const wb = new Batch()
+      wb.tri(
+        [0, 0, 0.12],
+        [s * 0.42, 0.05, 0.06],
+        [s * 0.34, 0.0, -0.14],
+        '#1598d8',
+        '#28b8eb',
+        '#0c689e',
+      )
+      wb.tri(
+        [0, 0, 0.12],
+        [s * 0.34, 0.0, -0.14],
+        [0, -0.02, -0.1],
+        '#1598d8',
+        '#0c689e',
+        '#0e7bb5',
+      )
+      const w = wb.mesh()
+      w.position.set(s * 0.14, 0.28, -0.02)
+      wings.push(w)
+      root.add(w)
+    }
+  } else if (kind === 'pulcino') {
+    const wingCol = variant === 0 ? '#f4c732' : '#23222b'
+    for (const s of sides) {
+      const wb = new Batch()
+      wb.ball(wingCol, [s * 0.06, -0.02, -0.03], [0.065, 0.11, 0.15], [0.22, 0, s * 0.28], 1)
+      const w = wb.mesh()
+      w.position.set(s * 0.25, 0.31, -0.02)
+      wings.push(w)
+      root.add(w)
+    }
+  }
+  return { root, head, tail, wings }
+}
 
 function buildOtter(b: Batch, h: Batch, t: Batch) {
   const fur = '#7c4d35'
@@ -469,60 +765,4 @@ function buildChick(b: Batch, h: Batch, t: Batch, variant = 0) {
   return 0.58
 }
 
-export function extraAnimal(kind: ExtraAnimalKind, variant = 0) {
-  const root = new T.Group()
-  const b = new Batch(),
-    h = new Batch(),
-    t = new Batch()
-  let headY = 0.5
-  if (kind === 'lontra') headY = buildOtter(b, h, t)
-  else if (kind === 'coniglio') headY = buildBunny(b, h, t, variant)
-  else if (kind === 'tartaruga') headY = buildTurtle(b, h)
-  else if (kind === 'martin') headY = buildKingfisher(b, h)
-  else if (kind === 'pulcino') headY = buildChick(b, h, t, variant)
-  else headY = buildHedgehog(b, h)
 
-  const body = b.mesh(),
-    head = h.mesh(),
-    tail = t.vertex.length ? t.mesh() : new T.Group()
-  head.position.y = headY
-  root.add(body, head, tail)
-
-  const wings: T.Mesh[] = []
-  if (kind === 'martin') {
-    for (const s of sides) {
-      const wb = new Batch()
-      wb.tri(
-        [0, 0, 0.12],
-        [s * 0.42, 0.05, 0.06],
-        [s * 0.34, 0.0, -0.14],
-        '#1598d8',
-        '#28b8eb',
-        '#0c689e',
-      )
-      wb.tri(
-        [0, 0, 0.12],
-        [s * 0.34, 0.0, -0.14],
-        [0, -0.02, -0.1],
-        '#1598d8',
-        '#0c689e',
-        '#0e7bb5',
-      )
-      const w = wb.mesh()
-      w.position.set(s * 0.14, 0.28, -0.02)
-      wings.push(w)
-      root.add(w)
-    }
-  } else if (kind === 'pulcino') {
-    const wingCol = variant === 0 ? '#f4c732' : '#23222b'
-    for (const s of sides) {
-      const wb = new Batch()
-      wb.ball(wingCol, [s * 0.06, -0.02, -0.03], [0.065, 0.11, 0.15], [0.22, 0, s * 0.28], 1)
-      const w = wb.mesh()
-      w.position.set(s * 0.25, 0.31, -0.02)
-      wings.push(w)
-      root.add(w)
-    }
-  }
-  return { root, head, tail, wings }
-}

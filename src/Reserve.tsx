@@ -10,8 +10,10 @@ import type { HitMeta } from './scene/expansions'
 import {
   playBellChime,
   playBerryPop,
+  playCatMeow,
   playChickChirp,
   playGravelStep,
+  playHorseWhinny,
   playWaterPluck,
   playWindWhoosh,
   playWoodKnock,
@@ -66,6 +68,7 @@ type Markers = Partial<Record<Species, HTMLButtonElement | null>>
 type PlaceMarkers = Partial<Record<string, HTMLButtonElement | null>>
 type NoteMarkers = Partial<Record<BeaNoteId, HTMLButtonElement | null>>
 type ChickLabels = { leo: HTMLSpanElement | null; bea: HTMLSpanElement | null }
+type CatLabels = { gigio: HTMLSpanElement | null; loki: HTMLSpanElement | null; eagle: HTMLSpanElement | null }
 type PendingTap = { x: number; y: number; pan: number } | null
 
 // Keep overview landmark pins clean and dispersive (8 iconic spots around the oval)
@@ -141,6 +144,7 @@ function Scene({
   placeMarkers,
   noteMarkers,
   chickLabels,
+  catLabels,
   ready,
 }: Pick<
   ReserveProps,
@@ -164,6 +168,7 @@ function Scene({
   placeMarkers: MutableRefObject<PlaceMarkers>
   noteMarkers: MutableRefObject<NoteMarkers>
   chickLabels: MutableRefObject<ChickLabels>
+  catLabels: MutableRefObject<CatLabels>
 }) {
   const { size } = useThree()
   const ratio = size.width / size.height
@@ -276,6 +281,12 @@ function Scene({
         } else if (meta.kind === 'chick') {
           w.triggerHit(meta, t)
           playChickChirp(meta.id === 'bea', tap.pan)
+        } else if (meta.kind === 'cat') {
+          w.triggerHit(meta, t)
+          playCatMeow(meta.id === 'eagle', tap.pan)
+        } else if (meta.kind === 'horse') {
+          w.triggerHit(meta, t)
+          playHorseWhinny(tap.pan)
         }
       } else if (raycaster.ray.intersectPlane(groundPlane, planeHit)) {
         if (isTrail && distToPath(planeHit.x, planeHit.z) < 3.6) {
@@ -601,6 +612,41 @@ function Scene({
       }
     }
 
+    // Proximity-only "Gigio", "Loki", and "Eagle" floating name badges
+    const cats = w.getCatPositions()
+    for (const id of ['gigio', 'loki', 'eagle'] as const) {
+      const el = catLabels.current[id]
+      if (!el) continue
+      const p = cats[id]
+      const isEagle = id === 'eagle'
+      projected.set(p[0], p[1] + (isEagle ? 1.15 : 1.05), p[2])
+      const dist = cam.position.distanceTo(projected)
+      const maxD = isEagle ? 17.0 : 14.5
+      const show = clamp((maxD - dist) / 3.8, 0, 1)
+      projected.project(cam)
+      if (
+        show <= 0.02 ||
+        projected.z > 1 ||
+        projected.x < -0.94 ||
+        projected.x > 0.94 ||
+        projected.y < -0.86 ||
+        projected.y > 0.86
+      ) {
+        el.style.cssText = 'visibility:hidden;opacity:0'
+      } else {
+        el.style.cssText =
+          'visibility:visible;opacity:' +
+          show.toFixed(3) +
+          ';transform:translate(-50%,-100%) translate(' +
+          (projected.x + 1) * size.width * 0.5 +
+          'px,' +
+          (1 - projected.y) * size.height * 0.5 +
+          'px) scale(' +
+          (0.86 + 0.14 * show).toFixed(3) +
+          ')'
+      }
+    }
+
     let subjectDist = 0
     if (a) subjectDist = cam.position.distanceTo(a.root.position)
     else if (ex) {
@@ -658,6 +704,7 @@ export default function Reserve({
   const placeMarkers = useRef<PlaceMarkers>({})
   const noteMarkers = useRef<NoteMarkers>({})
   const chickLabels = useRef<ChickLabels>({ leo: null, bea: null })
+  const catLabels = useRef<CatLabels>({ gigio: null, loki: null, eagle: null })
   const stage = useRef<HTMLDivElement>(null)
   const draw = useRef<() => void>(() => {})
 
@@ -827,6 +874,7 @@ export default function Reserve({
           placeMarkers={placeMarkers}
           noteMarkers={noteMarkers}
           chickLabels={chickLabels}
+          catLabels={catLabels}
           ready={ready}
         />
       </Canvas>
@@ -905,6 +953,36 @@ export default function Reserve({
       >
         <i />
         Bea
+      </span>
+      <span
+        className="cat-label cat-gigio"
+        aria-hidden="true"
+        ref={(el) => {
+          catLabels.current.gigio = el
+        }}
+      >
+        <i />
+        Gigio
+      </span>
+      <span
+        className="cat-label cat-loki"
+        aria-hidden="true"
+        ref={(el) => {
+          catLabels.current.loki = el
+        }}
+      >
+        <i />
+        Loki
+      </span>
+      <span
+        className="cat-label cat-eagle"
+        aria-hidden="true"
+        ref={(el) => {
+          catLabels.current.eagle = el
+        }}
+      >
+        <i />
+        Eagle
       </span>
     </div>
   )

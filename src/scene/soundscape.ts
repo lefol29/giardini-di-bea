@@ -269,7 +269,78 @@ export function playGravelStep(pan = 0) {
   src.stop(now + dur + 0.02)
 }
 
-export function playFeedSequence(isChicks = false, pan = 0) {
+export type FeedSoundKind = 'default' | 'chicks' | 'cats' | 'eagle' | 'horses'
+
+export function playCatMeow(deep = false, pan = 0) {
+  const c = getCtx()
+  if (!c) return
+  const now = c.currentTime
+  const osc = c.createOscillator()
+  const tri = c.createOscillator()
+  const g = c.createGain()
+  const triG = c.createGain()
+  const f0 = deep ? 360 : 540
+  const peak = deep ? 500 : 820
+  const end = deep ? 280 : 480
+
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(f0, now)
+  osc.frequency.exponentialRampToValueAtTime(peak, now + 0.11)
+  osc.frequency.exponentialRampToValueAtTime(end, now + 0.34)
+
+  tri.type = 'triangle'
+  tri.frequency.setValueAtTime(f0 * 2, now)
+  tri.frequency.exponentialRampToValueAtTime(peak * 2, now + 0.11)
+  tri.frequency.exponentialRampToValueAtTime(end * 1.92, now + 0.34)
+  triG.gain.setValueAtTime(0.22, now)
+
+  g.gain.setValueAtTime(0.0001, now)
+  g.gain.linearRampToValueAtTime(deep ? 0.08 : 0.07, now + 0.045)
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36)
+
+  osc.connect(g)
+  tri.connect(triG)
+  triG.connect(g)
+  connectOut(c, g, pan)
+  osc.start(now)
+  tri.start(now)
+  osc.stop(now + 0.38)
+  tri.stop(now + 0.38)
+}
+
+export function playHorseWhinny(pan = 0) {
+  const c = getCtx()
+  if (!c) return
+  const now = c.currentTime
+  const osc = c.createOscillator()
+  const lfo = c.createOscillator()
+  const lfoG = c.createGain()
+  const g = c.createGain()
+
+  osc.type = 'triangle'
+  osc.frequency.setValueAtTime(520, now)
+  osc.frequency.exponentialRampToValueAtTime(980, now + 0.12)
+  osc.frequency.exponentialRampToValueAtTime(640, now + 0.42)
+
+  lfo.type = 'sine'
+  lfo.frequency.setValueAtTime(18, now)
+  lfoG.gain.setValueAtTime(34, now)
+  lfo.connect(lfoG)
+  lfoG.connect(osc.frequency)
+
+  g.gain.setValueAtTime(0.0001, now)
+  g.gain.linearRampToValueAtTime(0.075, now + 0.04)
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.46)
+
+  osc.connect(g)
+  connectOut(c, g, pan)
+  lfo.start(now)
+  osc.start(now)
+  lfo.stop(now + 0.48)
+  osc.stop(now + 0.48)
+}
+
+export function playFeedSequence(kind: FeedSoundKind = 'default', pan = 0) {
   const c = getCtx()
   if (!c) return
 
@@ -332,9 +403,16 @@ export function playFeedSequence(isChicks = false, pan = 0) {
   munchPop(1120, 0.96)
 
   window.setTimeout(() => {
-    if (isChicks) {
+    if (kind === 'chicks') {
       playChickChirp(true, pan + 0.12)
       window.setTimeout(() => playChickChirp(false, pan - 0.12), 140)
+    } else if (kind === 'cats') {
+      playCatMeow(false, pan - 0.14)
+      window.setTimeout(() => playCatMeow(false, pan + 0.14), 190)
+    } else if (kind === 'eagle') {
+      playCatMeow(true, pan)
+    } else if (kind === 'horses') {
+      playHorseWhinny(pan)
     } else {
       playBellChime(4, pan)
       window.setTimeout(() => playBellChime(6, pan), 110)

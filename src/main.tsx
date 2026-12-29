@@ -180,6 +180,73 @@ function ExtraAnimalIcon({ id }: { id: ExtraSpecies }) {
       </svg>
     )
   }
+  if (id === 'cavalli') {
+    return (
+      <svg viewBox="0 0 48 48" className="dock-svg" aria-hidden="true">
+        <path d="M12 36C12 24 16 14 25 13C30 12 34 15 36 20L40 27C41 30 39 34 35 34L27 33L24 39H12Z" fill="#faf9f5" stroke="#cbc5b8" strokeWidth="1.5" />
+        <path d="M14 16C18 11 23 11 27 13C22 15 19 20 17 28L12 26C11 22 12 19 14 16Z" fill="#ebe5d8" />
+        <polygon points="24,13 26,6 30,13" fill="#faf9f5" stroke="#cbc5b8" strokeWidth="1.2" />
+        <polygon points="26,12 27.2,8.5 28.8,12" fill="#f3b7c1" />
+        <ellipse cx="35.5" cy="29.5" rx="4.2" ry="3.6" fill="#e3d3cc" />
+        <circle cx="36.6" cy="28.8" r="1.1" fill="#5a4340" />
+        <circle cx="29.5" cy="21" r="2.2" fill="#1d1219" />
+        <circle cx="28.9" cy="20.3" r="0.8" fill="#ffffff" />
+      </svg>
+    )
+  }
+  if (id === 'gatti') {
+    return (
+      <svg viewBox="0 0 48 48" className="dock-svg" aria-hidden="true">
+        {/* Gigio (black & white tuxedo) */}
+        <polygon points="8,18 11,10 16,16" fill="#3b3d45" />
+        <polygon points="18,16 23,10 24,19" fill="#3b3d45" />
+        <circle cx="16" cy="26" r="10.2" fill="#3b3d45" />
+        <ellipse cx="16" cy="30" rx="6.2" ry="4.8" fill="#faf9f5" />
+        <rect x="14.4" y="21" width="3.2" height="6" rx="1.2" fill="#faf9f5" />
+        <circle cx="12.5" cy="24.5" r="2.1" fill="#c8d64b" />
+        <circle cx="12.5" cy="24.5" r="1.1" fill="#18191e" />
+        <circle cx="19.5" cy="24.5" r="2.1" fill="#c8d64b" />
+        <circle cx="19.5" cy="24.5" r="1.1" fill="#18191e" />
+        <circle cx="16" cy="28" r="1.5" fill="#f293a6" />
+        {/* Loki (plump grey/cream with super bright icy-blue eyes) */}
+        <polygon points="25,18 28,9 33,15" fill="#c6bfb5" />
+        <polygon points="34,15 39,9 41,19" fill="#c6bfb5" />
+        <circle cx="33" cy="26" r="10.8" fill="#c6bfb5" />
+        <ellipse cx="33" cy="30" rx="6.8" ry="5.2" fill="#efe8d9" />
+        <circle cx="29.3" cy="24.5" r="2.6" fill="#2c282b" />
+        <circle cx="29.3" cy="24.5" r="2.1" fill="#54ccf7" />
+        <circle cx="29.3" cy="24.5" r="1.0" fill="#11161c" />
+        <circle cx="28.6" cy="23.8" r="0.7" fill="#ffffff" />
+        <circle cx="36.7" cy="24.5" r="2.6" fill="#2c282b" />
+        <circle cx="36.7" cy="24.5" r="2.1" fill="#54ccf7" />
+        <circle cx="36.7" cy="24.5" r="1.0" fill="#11161c" />
+        <circle cx="36.0" cy="23.8" r="0.7" fill="#ffffff" />
+        <circle cx="33" cy="28.2" r="1.5" fill="#eb8f9a" />
+      </svg>
+    )
+  }
+  if (id === 'eagle') {
+    return (
+      <svg viewBox="0 0 48 48" className="dock-svg" aria-hidden="true">
+        <polygon points="6,19 10,8 19,16" fill="#3b312a" />
+        <polygon points="42,19 38,8 29,16" fill="#3b312a" />
+        <ellipse cx="24" cy="27" rx="15" ry="13.5" fill="#6e553e" />
+        <ellipse cx="24" cy="23" rx="12" ry="9" fill="#362d27" />
+        <ellipse cx="24" cy="35" rx="11.5" ry="7.5" fill="#f6f3ec" />
+        <ellipse cx="24" cy="30" rx="6.5" ry="5.5" fill="#f6f3ec" />
+        <rect x="21.5" y="21" width="5" height="6" rx="1.5" fill="#f6f3ec" />
+        {/* Narrowed squinted eyes + slanted grumpy brows */}
+        <ellipse cx="18" cy="24.5" rx="3.2" ry="1.8" fill="#4b4228" />
+        <circle cx="18" cy="24.8" r="1.3" fill="#1b1815" />
+        <ellipse cx="30" cy="24.5" rx="3.2" ry="1.8" fill="#4b4228" />
+        <circle cx="30" cy="24.8" r="1.3" fill="#1b1815" />
+        <path d="M13 20.5L21 23.2M35 20.5L27 23.2" stroke="#2a211c" strokeWidth="2.8" strokeLinecap="round" />
+        <circle cx="24" cy="28.2" r="1.8" fill="#e099a3" />
+        {/* Grumpy smorfia */}
+        <path d="M19.5 32.5L24 31L28.5 32" stroke="#2a211c" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+      </svg>
+    )
+  }
   return (
     <svg viewBox="0 0 48 48" className="dock-svg" aria-hidden="true">
       <circle cx="24" cy="25" r="14" fill="#694026" />
@@ -815,7 +882,17 @@ function App() {
   const handleFeed = useCallback((id: AnimalId) => {
     setFeedReq((prev) => ({ seq: (prev?.seq ?? 0) + 1, id }))
     setFeedingId(id)
-    playFeedSequence(id === 'pulcini', 0)
+    const soundKind =
+      id === 'pulcini'
+        ? 'chicks'
+        : id === 'gatti'
+          ? 'cats'
+          : id === 'eagle'
+            ? 'eagle'
+            : id === 'cavalli'
+              ? 'horses'
+              : 'default'
+    playFeedSequence(soundKind, 0)
     if (feedTimer.current !== null) window.clearTimeout(feedTimer.current)
     feedTimer.current = window.setTimeout(() => {
       setFeedingId(null)

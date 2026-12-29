@@ -14,6 +14,8 @@ export type HitMeta =
   | { kind: 'dandelion'; idx: number }
   | { kind: 'contraption'; id: string }
   | { kind: 'chick'; id: 'leo' | 'bea' }
+  | { kind: 'cat'; id: 'gigio' | 'loki' | 'eagle' }
+  | { kind: 'horse'; idx: number }
 
 function smoothstep(edge0: number, edge1: number, x: number) {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
@@ -911,6 +913,303 @@ function buildCabinChicks(hitTargets: T.Object3D[]) {
   }
 }
 
+function buildWhiteHorses(hitTargets: T.Object3D[]) {
+  const root = new T.Group()
+  const shMap = chickShadowTexture()
+
+  // Obstacle-free sunny NE pasture between cherry blossom tree and sunflower terrace
+  const configs: {
+    variant: number
+    x: number
+    z: number
+    scale: number
+    yaw: number
+    phase: number
+  }[] = [
+    { variant: 0, x: 16.15, z: -9.15, scale: 0.96, yaw: -0.68, phase: 0.0 },
+    { variant: 1, x: 17.75, z: -8.1, scale: 0.9, yaw: -1.18, phase: 2.3 },
+  ]
+
+  const actors = configs.map((cfg, idx) => {
+    const parts = extraAnimal('cavallo', cfg.variant)
+    const gy = ground(cfg.x, cfg.z)
+    parts.root.scale.setScalar(cfg.scale)
+    parts.root.position.set(cfg.x, gy, cfg.z)
+    parts.root.rotation.y = cfg.yaw
+    root.add(parts.root)
+
+    const sh = new T.Mesh(
+      new T.PlaneGeometry(1.55, 2.0),
+      new T.MeshBasicMaterial({
+        map: shMap,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.45,
+      }),
+    )
+    sh.rotation.x = -pi / 2
+    sh.rotation.z = -cfg.yaw
+    sh.position.set(cfg.x, gy + 0.04, cfg.z)
+    root.add(sh)
+
+    const proxy = makeHitProxy(1.05, cfg.x, gy + 0.95, cfg.z, { kind: 'horse', idx })
+    root.add(proxy)
+    hitTargets.push(proxy)
+
+    return {
+      ...cfg,
+      ...parts,
+      homeY: gy,
+      shadow: sh,
+      proxy,
+      boost: 0,
+      pos: [cfg.x, gy, cfg.z] as XYZ,
+    }
+  })
+
+  return {
+    group: root,
+    boost(idx: number): XYZ | null {
+      const a = actors[idx]
+      if (!a) return null
+      a.boost = 1.0
+      return [a.pos[0], a.pos[1], a.pos[2]]
+    },
+    getPairCenter(): XYZ {
+      return [
+        (actors[0].pos[0] + actors[1].pos[0]) * 0.5,
+        (actors[0].pos[1] + actors[1].pos[1]) * 0.5,
+        (actors[0].pos[2] + actors[1].pos[2]) * 0.5,
+      ]
+    },
+    getPairMouth(): AnimalMouth {
+      return {
+        pos: mouthFrom(
+          actors[0].pos,
+          actors[0].root.rotation.y,
+          1.12 * actors[0].scale,
+          1.38 * actors[0].scale,
+        ),
+        secondaryPos: mouthFrom(
+          actors[1].pos,
+          actors[1].root.rotation.y,
+          1.12 * actors[1].scale,
+          1.38 * actors[1].scale,
+        ),
+      }
+    },
+    update(t: number, dt: number, feed?: FeedReaction) {
+      const munch = feed?.id === 'cavalli' ? feed.munch : 0
+      const happy = feed?.id === 'cavalli' ? feed.happy : 0
+      for (const a of actors) {
+        if (t === 0) {
+          a.boost = 0
+          a.pos[0] = a.x
+          a.pos[1] = a.homeY
+          a.pos[2] = a.z
+          a.root.position.set(a.x, a.homeY, a.z)
+          a.root.rotation.set(0, a.yaw, 0)
+          a.head.rotation.set(0, 0, 0)
+          a.tail.rotation.set(0, 0, 0)
+          a.shadow.position.set(a.x, a.homeY + 0.04, a.z)
+          a.proxy.position.set(a.x, a.homeY + 0.95, a.z)
+          continue
+        }
+        a.boost = Math.max(0, a.boost - dt * 1.1)
+        const s = t * 0.24 + a.phase
+        const ox = sin(s) * 0.26
+        const oz = cos(s * 0.72 + a.phase) * 0.22
+        const cx = a.x + ox
+        const cz = a.z + oz
+        const gy = ground(cx, cz)
+        const pranceHop = sin(a.boost * pi) * 0.28 + happy * 0.24
+        const cy = gy + pranceHop
+
+        a.pos[0] = cx
+        a.pos[1] = cy
+        a.pos[2] = cz
+        a.root.position.set(cx, cy, cz)
+        a.root.rotation.y = a.yaw + sin(t * 0.28 + a.phase) * 0.18
+        a.root.rotation.z = sin(t * 3.0 + a.phase) * (0.018 + a.boost * 0.04)
+
+        const grazingSuppress = munch > 0 || happy > 0 || a.boost > 0.05 ? 0 : 1
+        const grazeWave = Math.pow(Math.max(0, sin(t * 0.36 + a.phase * 1.4)), 4) * grazingSuppress
+        a.head.rotation.x =
+          grazeWave * 0.56 + munch * 0.36 - (happy * 0.22 + a.boost * 0.24) + sin(t * 1.3 + a.phase) * 0.04
+        a.head.rotation.y = sin(t * 0.55 + a.phase) * 0.22
+        a.head.rotation.z = sin(t * 0.9 + a.phase) * 0.05
+
+        const tailRate = 1.9 + (munch + happy + a.boost) * 5.2
+        a.tail.rotation.z = sin(t * tailRate + a.phase) * (0.16 + happy * 0.18)
+        a.tail.rotation.x = 0.08 + Math.abs(cos(t * tailRate * 0.7)) * 0.08
+
+        const shScale = clamp(1 - pranceHop * 0.45, 0.7, 1)
+        a.shadow.position.set(cx, gy + 0.04, cz)
+        a.shadow.rotation.z = -a.root.rotation.y
+        a.shadow.scale.setScalar(shScale)
+        a.proxy.position.set(cx, cy + 0.95, cz)
+      }
+    },
+  }
+}
+
+function buildCabinCats(hitTargets: T.Object3D[]) {
+  const root = new T.Group()
+  const shMap = chickShadowTexture()
+
+  // Gigio (black & white tuxedo) & Loki (light grey/cream, icy-blue eyes) together beside the cabin;
+  // Eagle (fluffy brown/white guardian with grumpy smorfia) perched on top of the red roof ridge (y=5.787).
+  const configs: {
+    id: 'gigio' | 'loki' | 'eagle'
+    variant: number
+    x: number
+    z: number
+    fixedY?: number
+    scale: number
+    yaw: number
+    phase: number
+  }[] = [
+    { id: 'gigio', variant: 0, x: 13.55, z: -12.35, scale: 0.9, yaw: -0.25, phase: 0.2 },
+    { id: 'loki', variant: 1, x: 14.35, z: -12.15, scale: 0.92, yaw: -0.58, phase: 2.1 },
+    { id: 'eagle', variant: 2, x: 11.8, z: -16.15, fixedY: 5.76, scale: 0.98, yaw: -0.18, phase: 4.0 },
+  ]
+
+  const actors = configs.map((cfg) => {
+    const parts = extraAnimal('gatto', cfg.variant)
+    const gy = cfg.fixedY ?? ground(cfg.x, cfg.z)
+    parts.root.scale.setScalar(cfg.scale)
+    parts.root.position.set(cfg.x, gy, cfg.z)
+    parts.root.rotation.y = cfg.yaw
+    root.add(parts.root)
+
+    const isEagle = cfg.id === 'eagle'
+    const sh = new T.Mesh(
+      new T.PlaneGeometry(isEagle ? 0.58 : 0.72, isEagle ? 0.74 : 0.72),
+      new T.MeshBasicMaterial({
+        map: shMap,
+        transparent: true,
+        depthWrite: false,
+        opacity: isEagle ? 0.36 : 0.46,
+      }),
+    )
+    sh.rotation.x = -pi / 2
+    sh.position.set(cfg.x, isEagle ? 5.795 : gy + 0.04, cfg.z)
+    root.add(sh)
+
+    const proxy = makeHitProxy(0.56, cfg.x, gy + 0.42, cfg.z, { kind: 'cat', id: cfg.id })
+    root.add(proxy)
+    hitTargets.push(proxy)
+
+    return {
+      ...cfg,
+      ...parts,
+      homeY: gy,
+      shadow: sh,
+      proxy,
+      boost: 0,
+      pos: [cfg.x, gy, cfg.z] as XYZ,
+    }
+  })
+
+  return {
+    group: root,
+    boost(id: 'gigio' | 'loki' | 'eagle'): XYZ | null {
+      const a = actors.find((item) => item.id === id)
+      if (!a) return null
+      a.boost = 1.0
+      return [a.pos[0], a.pos[1], a.pos[2]]
+    },
+    getCatPositions(): { gigio: XYZ; loki: XYZ; eagle: XYZ } {
+      return {
+        gigio: actors[0].pos,
+        loki: actors[1].pos,
+        eagle: actors[2].pos,
+      }
+    },
+    getGroundCenter(): XYZ {
+      return [
+        (actors[0].pos[0] + actors[1].pos[0]) * 0.5,
+        (actors[0].pos[1] + actors[1].pos[1]) * 0.5,
+        (actors[0].pos[2] + actors[1].pos[2]) * 0.5,
+      ]
+    },
+    getEaglePos(): XYZ {
+      return actors[2].pos
+    },
+    getGroundMouth(): AnimalMouth {
+      return {
+        pos: mouthFrom(actors[0].pos, actors[0].root.rotation.y, 0.46 * actors[0].scale, 0.49 * actors[0].scale),
+        secondaryPos: mouthFrom(
+          actors[1].pos,
+          actors[1].root.rotation.y,
+          0.46 * actors[1].scale,
+          0.49 * actors[1].scale,
+        ),
+      }
+    },
+    getEagleMouth(): AnimalMouth {
+      return {
+        pos: mouthFrom(actors[2].pos, actors[2].root.rotation.y, 0.48 * actors[2].scale, 0.49 * actors[2].scale),
+      }
+    },
+    update(t: number, dt: number, feed?: FeedReaction) {
+      for (const a of actors) {
+        const isEagle = a.id === 'eagle'
+        const munch = (isEagle ? feed?.id === 'eagle' : feed?.id === 'gatti') ? (feed?.munch ?? 0) : 0
+        const happy = (isEagle ? feed?.id === 'eagle' : feed?.id === 'gatti') ? (feed?.happy ?? 0) : 0
+
+        if (t === 0) {
+          a.boost = 0
+          a.pos[0] = a.x
+          a.pos[1] = a.homeY
+          a.pos[2] = a.z
+          a.root.position.set(a.x, a.homeY, a.z)
+          a.root.rotation.set(0, a.yaw, 0)
+          a.root.scale.setScalar(a.scale)
+          a.head.rotation.set(isEagle ? 0.14 : 0, 0, 0)
+          a.tail.rotation.set(0, 0, 0)
+          a.shadow.position.set(a.x, isEagle ? 5.795 : a.homeY + 0.04, a.z)
+          a.shadow.scale.setScalar(1)
+          a.proxy.position.set(a.x, a.homeY + 0.42, a.z)
+          continue
+        }
+
+        a.boost = Math.max(0, a.boost - dt * 1.3)
+        const hopAmp = isEagle ? 0.22 : 0.26
+        const hop = sin(a.boost * pi) * 0.28 + happy * hopAmp
+        const cy = a.homeY + hop
+
+        a.pos[0] = a.x
+        a.pos[1] = cy
+        a.pos[2] = a.z
+        a.root.position.set(a.x, cy, a.z)
+        a.root.scale.y = a.scale * (1 + sin(t * 2.1 + a.phase) * 0.02 + munch * 0.05 + happy * 0.08)
+
+        if (isEagle) {
+          // Eagle slowly sweeps the valley below with a vigilant downward watch
+          a.root.rotation.y = a.yaw + sin(t * 0.22) * 0.08
+          a.root.rotation.z = sin(t * 10) * happy * 0.06
+          a.head.rotation.y = sin(t * 0.55) * (munch > 0 ? 0.15 : 0.52)
+          a.head.rotation.x = 0.15 + sin(t * 0.9) * 0.04 + munch * 0.42
+          a.tail.rotation.z = sin(t * (1.4 + (munch + happy) * 6.5)) * (0.26 + happy * 0.22)
+        } else {
+          // Gigio & Loki lounge cozy side-by-side glancing at each other & visitors
+          a.root.rotation.y = a.yaw + sin(t * 0.42 + a.phase) * 0.16
+          a.root.rotation.z = sin(t * 9 + a.phase) * (happy * 0.08 + a.boost * 0.04)
+          a.head.rotation.y = sin(t * 0.85 + a.phase) * 0.28
+          a.head.rotation.x = sin(t * 1.4 + a.phase) * 0.05 + munch * 0.45
+          a.tail.rotation.z = sin(t * (2.2 + (munch + happy) * 7.5) + a.phase) * (0.22 + happy * 0.24)
+        }
+
+        const shScale = clamp(1 - hop * 0.65, 0.62, 1)
+        a.shadow.position.set(a.x, isEagle ? 5.795 : a.homeY + 0.04, a.z)
+        a.shadow.scale.setScalar(shScale)
+        a.proxy.position.set(a.x, cy + 0.42, a.z)
+      }
+    },
+  }
+}
+
 export function createExpansions() {
   const group = new T.Group()
   const hitTargets: T.Object3D[] = []
@@ -922,6 +1221,8 @@ export function createExpansions() {
   const snowChute = buildWinterSnowChute()
   const notes = buildBeaNotes(hitTargets)
   const chicks = buildCabinChicks(hitTargets)
+  const horses = buildWhiteHorses(hitTargets)
+  const cats = buildCabinCats(hitTargets)
 
   group.add(
     cave.group,
@@ -931,6 +1232,8 @@ export function createExpansions() {
     snowChute.group,
     notes.group,
     chicks.group,
+    horses.group,
+    cats.group,
   )
 
   function update(
@@ -948,16 +1251,20 @@ export function createExpansions() {
     snowChute.update(t, seasonWeights.w)
     notes.update(t, moodVal)
     chicks.update(t, dt, feedReact)
+    horses.update(t, dt, feedReact)
+    cats.update(t, dt, feedReact)
   }
 
   function trigger(
-    kind: 'dandelion' | 'contraption' | 'chick',
+    kind: 'dandelion' | 'contraption' | 'chick' | 'cat' | 'horse',
     id: string,
     idx: number,
     t: number,
   ): XYZ | null {
     if (kind === 'dandelion') return plateau.blowDandelion(idx, t)
     if (kind === 'chick') return chicks.boost(id as 'leo' | 'bea')
+    if (kind === 'cat') return cats.boost(id as 'gigio' | 'loki' | 'eagle')
+    if (kind === 'horse') return horses.boost(idx)
     if (id === 'xilofono') cave.boost()
     else if (id === 'teleferica') plateau.boost()
     else if (id === 'traghetto') lagoon.boost()
@@ -971,6 +1278,9 @@ export function createExpansions() {
     if (id === 'tartaruga') return lagoon.getTurtlePos()
     if (id === 'martin') return lagoon.getKingfisherPos()
     if (id === 'riccio') return terrace.getHedgehogPos()
+    if (id === 'cavalli') return horses.getPairCenter()
+    if (id === 'gatti') return cats.getGroundCenter()
+    if (id === 'eagle') return cats.getEaglePos()
     return chicks.getPairCenter()
   }
 
@@ -980,6 +1290,9 @@ export function createExpansions() {
     if (id === 'tartaruga') return lagoon.getTurtleMouth()
     if (id === 'martin') return lagoon.getKingfisherMouth()
     if (id === 'riccio') return terrace.getHedgehogMouth()
+    if (id === 'cavalli') return horses.getPairMouth()
+    if (id === 'gatti') return cats.getGroundMouth()
+    if (id === 'eagle') return cats.getEagleMouth()
     return chicks.getPairMouth()
   }
 
@@ -990,6 +1303,7 @@ export function createExpansions() {
     trigger,
     getNotePos: notes.getNotePos,
     getChickPositions: chicks.getChickPositions,
+    getCatPositions: cats.getCatPositions,
     getExtraAnimalPos,
     getExtraMouth,
   }

@@ -22,6 +22,9 @@ const crumbTint: Record<AnimalId, string> = {
   martin: '#9ce6f8',
   riccio: '#f03e42',
   pulcini: '#ffd23f',
+  cavalli: '#ef4444',
+  gatti: '#ff8a75',
+  eagle: '#ff9466',
 }
 
 function buildFoodProp(id: AnimalId): T.Group {
@@ -86,6 +89,28 @@ function buildFoodProp(id: AnimalId): T.Group {
     b.ball('#ef3538', [0, 0, 0], [0.16, 0.15, 0.16], undefined, 2)
     b.stick('#55331a', [0, 0.12, 0], [0.03, 0.24, 0], 0.022, 0.016, 5)
     b.ball('#5ab538', [0.08, 0.2, 0], [0.085, 0.035, 0.045], [0, 0, 0.4], 0)
+  } else if (id === 'cavalli') {
+    // Glossy red apple + 2 crisp white sugar cubes
+    b.ball('#ef4444', [-0.04, 0.02, 0], [0.165, 0.155, 0.165], undefined, 2)
+    b.stick('#55331a', [-0.04, 0.14, 0], [-0.01, 0.26, 0], 0.022, 0.016, 5)
+    b.ball('#5ab538', [0.04, 0.22, 0], [0.085, 0.035, 0.045], [0, 0, 0.4], 0)
+    b.box('#fffdf7', [0.17, -0.06, 0.06], [0.09, 0.085, 0.09], [0.15, 0.35, 0.08])
+    b.box('#f2efe6', [0.15, 0.02, -0.05], [0.082, 0.078, 0.082], [-0.1, -0.25, 0.1])
+  } else if (id === 'gatti') {
+    // Cute salmon-pink fish snack for Gigio & Loki
+    b.ball('#ff8370', [0, 0, 0], [0.085, 0.095, 0.21], undefined, 1)
+    b.ball('#fff2e8', [0, -0.032, 0.02], [0.064, 0.055, 0.15], undefined, 0)
+    b.tri([0, 0, -0.17], [0, 0.11, -0.32], [0, -0.11, -0.32], '#ff8370', '#ffb8ad', '#e05b48')
+    b.ball('#1d1219', [0.05, 0.022, 0.13], [0.02, 0.02, 0.018], undefined, 0)
+    b.ball('#1d1219', [-0.05, 0.022, 0.13], [0.02, 0.02, 0.018], undefined, 0)
+  } else if (id === 'eagle') {
+    // Deluxe royal salmon snack with golden glaze for Eagle
+    b.ball('#ff7355', [0, 0, 0], [0.105, 0.11, 0.24], undefined, 1)
+    b.ball('#fff4de', [0, -0.035, 0.03], [0.075, 0.065, 0.17], undefined, 0)
+    b.box('#ffd15c', [0, 0.085, 0.02], [0.06, 0.025, 0.18], [0, 0, 0])
+    b.tri([0, 0, -0.2], [0, 0.125, -0.36], [0, -0.125, -0.36], '#ff7355', '#ffd15c', '#db5236')
+    b.ball('#1d1219', [0.062, 0.028, 0.15], [0.022, 0.022, 0.018], undefined, 0)
+    b.ball('#1d1219', [-0.062, 0.028, 0.15], [0.022, 0.022, 0.018], undefined, 0)
   } else {
     // Warm toasted corn kernels & sunflower seeds for clear contrast on both Leo & Bea
     b.ball('#e6821e', [-0.065, 0.015, 0.035], [0.075, 0.065, 0.075], undefined, 1)
@@ -131,6 +156,9 @@ export function createFeedingSystem() {
     'martin',
     'riccio',
     'pulcini',
+    'cavalli',
+    'gatti',
+    'eagle',
   ]
   const props = Object.fromEntries(
     foodIds.map((id) => {
@@ -140,9 +168,15 @@ export function createFeedingSystem() {
     }),
   ) as Record<AnimalId, T.Group>
 
-  // Second seed cluster so both Leo and Bea eat together simultaneously
-  const secondSeedProp = buildFoodProp('pulcini')
-  group.add(secondSeedProp)
+  // Secondary food props so paired animals (Leo & Bea, Cavalli, Gigio & Loki) eat simultaneously
+  const secondaryProps: Partial<Record<AnimalId, T.Group>> = {
+    pulcini: buildFoodProp('pulcini'),
+    cavalli: buildFoodProp('cavalli'),
+    gatti: buildFoodProp('gatti'),
+  }
+  Object.values(secondaryProps).forEach((m) => {
+    if (m) group.add(m)
+  })
 
   // Reusable pool of 8 tiny crumbs
   const crumbGeo = new T.DodecahedronGeometry(0.052, 0)
@@ -182,7 +216,9 @@ export function createFeedingSystem() {
 
   function hideAll() {
     for (const id of foodIds) props[id].visible = false
-    secondSeedProp.visible = false
+    Object.values(secondaryProps).forEach((m) => {
+      if (m) m.visible = false
+    })
     for (const c of crumbs) c.mesh.visible = false
     for (const h of hearts) h.mesh.visible = false
   }
@@ -237,7 +273,8 @@ export function createFeedingSystem() {
 
     const mouth = getMouth(activeId)
     const prop = props[activeId]
-    const dual = activeId === 'pulcini' && !!mouth.secondaryPos
+    const secProp = secondaryProps[activeId]
+    const dual = !!secProp && !!mouth.secondaryPos
 
     if (age < TOSS_END) {
       // Phase 1: joyful parabolic toss arc toward snout/beak
@@ -252,15 +289,15 @@ export function createFeedingSystem() {
       prop.rotation.set(u * pi * 2, u * pi * 3, sin(u * pi) * 0.4)
       prop.scale.setScalar(0.85 + 0.3 * sin(u * pi))
 
-      if (dual && mouth.secondaryPos) {
-        secondSeedProp.visible = true
-        secondSeedProp.position.set(
+      if (dual && secProp && mouth.secondaryPos) {
+        secProp.visible = true
+        secProp.position.set(
           launchB.x + (mouth.secondaryPos[0] - launchB.x) * u,
           launchB.y + (mouth.secondaryPos[1] - launchB.y) * u + arc,
           launchB.z + (mouth.secondaryPos[2] - launchB.z) * u,
         )
-        secondSeedProp.rotation.set(u * pi * 2, -u * pi * 3, -sin(u * pi) * 0.4)
-        secondSeedProp.scale.setScalar(0.85 + 0.3 * sin(u * pi))
+        secProp.rotation.set(u * pi * 2, -u * pi * 3, -sin(u * pi) * 0.4)
+        secProp.scale.setScalar(0.85 + 0.3 * sin(u * pi))
       }
       reaction.munch = 0
       reaction.happy = 0
@@ -276,15 +313,15 @@ export function createFeedingSystem() {
       prop.rotation.set(0.2 + wiggle * 2, t * 2.4, wiggle * 3)
       prop.scale.setScalar(biteScale)
 
-      if (dual && mouth.secondaryPos) {
-        secondSeedProp.visible = true
-        secondSeedProp.position.set(
+      if (dual && secProp && mouth.secondaryPos) {
+        secProp.visible = true
+        secProp.position.set(
           mouth.secondaryPos[0],
           mouth.secondaryPos[1] + Math.abs(wiggle) * 0.8,
           mouth.secondaryPos[2],
         )
-        secondSeedProp.rotation.set(0.2 - wiggle * 2, -t * 2.4, -wiggle * 3)
-        secondSeedProp.scale.setScalar(biteScale)
+        secProp.rotation.set(0.2 - wiggle * 2, -t * 2.4, -wiggle * 3)
+        secProp.scale.setScalar(biteScale)
       }
 
       reaction.munch = Math.abs(sin(u * pi * 6))
@@ -312,7 +349,7 @@ export function createFeedingSystem() {
     } else {
       // Phase 3: happy celebration with floating rose & golden hearts
       prop.visible = false
-      secondSeedProp.visible = false
+      if (secProp) secProp.visible = false
       for (const c of crumbs) c.mesh.visible = false
 
       const u = clamp((age - MUNCH_END) / (FEED_DURATION - MUNCH_END), 0, 1)
