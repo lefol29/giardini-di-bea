@@ -44,17 +44,20 @@ export function createCache() {
   const size = new T.Vector2(),
     previous = new T.Matrix4(),
     current = new T.Matrix4()
+  let prevVersion = -1
   function paint(
     gl: T.WebGLRenderer,
     camera: T.PerspectiveCamera,
     scene: T.Scene,
     subjectDistance: number,
+    version = 0,
   ) {
     if (gl.getContext().isContextLost()) return
     gl.getDrawingBufferSize(size)
     current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const changed =
       !target.depthTexture?.image.width ||
+      version !== prevVersion ||
       current.elements.some((v, i) => Math.abs(v - previous.elements[i]) > 0.00003)
     if (changed || size.x !== target.width || size.y !== target.height) {
       target.setSize(size.x, size.y)
@@ -63,6 +66,7 @@ export function createCache() {
       gl.render(scene, camera)
       gl.setRenderTarget(null)
       previous.copy(current)
+      prevVersion = version
       camera.layers.set(0)
     }
     uniforms.focus.value = subjectDistance ? 1 : 0

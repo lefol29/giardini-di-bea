@@ -337,7 +337,7 @@ function brookBankStones(b: Batch, pts: [number, number][]) {
 function terrain(b: Batch) {
   for (const s of sides) {
     let prev: XYZ[] = []
-    for (let i = 0; i <= 80; i++) {
+    for (let i = 0; i <= 84; i++) {
       const z = 16.5 - i * 0.5,
         x = bank(z, s)
       const row: XYZ[] = [
@@ -386,6 +386,7 @@ function terrain(b: Batch) {
     const x = rnd(-28, 28),
       z = rnd(-22, -9)
     if (z > -13.5 && abs(x - river(z)) < 3.6) continue
+    if (x > 2.2 && x < 12.2 && z > -16.5 && z < -8.2) continue
     rock(b, x, ground(x, z) - 0.38, z, rnd(0.48, 2.15))
   }
 }
@@ -495,6 +496,8 @@ function woods(b: Batch) {
         Math.hypot(x - 5.4, z + 3.4) < 3.2 ||
         Math.hypot(x - 6.2, z - 1.2) < 3.4 ||
         Math.hypot(x - 6.8, z + 13.2) < 4.5 ||
+        Math.hypot(x - 8.8, z + 10.2) < 3.4 ||
+        Math.hypot(x - 3.3, z + 9.5) < 2.2 ||
         Math.hypot(x - waterfallX, z + 11.5) < 4.2 ||
         distToPolyline(x, z, westBrookPoints) < 1.6 ||
         distToPolyline(x, z, eastBrookPoints) < 1.6 ||
@@ -512,9 +515,10 @@ function woods(b: Batch) {
     [-8.6, -10.5, 6.1],
     [12.8, -5.2, 7.4],
     [11.2, -3.9, 5.8],
-    [6.1, -12.6, 3.8],
     [13.4, 0.8, 7.8],
     [-13.5, 1.8, 5.8],
+    [13.2, -12.8, 6.6],
+    [2.8, -14.8, 5.2],
   ]) {
     pine(b, x, ground(x, z) - 0.23, z, h)
   }
@@ -524,18 +528,18 @@ function woods(b: Batch) {
     [-6.6, -9.8, 4.2, '#c7c832'],
     [12.4, -8.6, 4.4, '#f3a927'],
     [-11.8, -6.2, 4.5, '#f3b12b'],
-    [5.8, -11.2, 3.0, '#7db938'],
     [-11.2, 2.2, 4.2, '#87c432'],
     [10.8, 1.5, 5.4, '#62ab34'], // Grand hero oak framing right edge without hiding beehive or cabin
   ] as [number, number, number, string][])
     tree(b, x, z, h, c)
 
-  // Abundant fruit orchards around both valley clearings
+  // Abundant fruit orchards around both valley clearings & cabin garden
   fruitTree(b, -9.3, -2.8, 4.4, '#5ea834', '#e83b3b', 14) // West Apple Tree near bears & chute
   fruitTree(b, -9.4, 3.6, 4.2, '#4fa13d', '#ff8c1a', 13) // West Orange Tree
   fruitTree(b, 9.4, -1.6, 4.3, '#65b037', '#e83b3b', 13) // East Apple Tree
   fruitTree(b, 11.6, 5.2, 4.1, '#74b838', '#e6d435', 12) // East Golden Pear Tree (clear of Ape camera)
-  fruitTree(b, 4.5, -9.8, 3.9, '#5aa636', '#f04638', 12) // Cabin Orchard Apple Tree
+  fruitTree(b, 3.4, -14.2, 3.8, '#5aa636', '#f04638', 12) // Cabin Orchard Apple Tree (framing left side of cabin)
+  fruitTree(b, 10.6, -10.4, 4.1, '#f49dbb', '#d9264e', 14) // Blooming Cherry Blossom Tree by the cabin garden!
 
   // Low shrubbery framing the wide clearings and distant banks
   for (let i = 0; i < 560; i++) {
@@ -547,7 +551,9 @@ function woods(b: Batch) {
       Math.hypot(x + 4.4, z - 2.75) < 2.6 ||
       Math.hypot(x - 6.2, z - 1.2) < 2.8 ||
       Math.hypot(x - 5.4, z + 3.4) < 2.6 ||
-      Math.hypot(x - 6.8, z + 13.2) < 3.6 ||
+      Math.hypot(x - 6.8, z + 13.2) < 3.8 ||
+      Math.hypot(x - 8.8, z + 10.2) < 3.2 ||
+      Math.hypot(x - 3.3, z + 9.5) < 2.2 ||
       distToPolyline(x, z, westBrookPoints) < 1.25 ||
       distToPolyline(x, z, eastBrookPoints) < 1.25 ||
       Math.hypot(x + 7.2, z + 0.75) < 2.2 ||
@@ -784,6 +790,79 @@ function props(b: Batch, _portrait: boolean) {
   b.tube('#c95e3a', [7.2, apiY + 0.94, -2.2], 0.05, 0.68, 0.34, 4, [0, -0.45 + pi / 4, 0])
   b.box('#4b2c19', [7.04, apiY + 0.35, -1.86], [0.34, 0.1, 0.08], [0, -0.45, 0])
 
+  // === UPPER VALLEY: CABIN GARDEN, PUMPKINS, STEPPING STONES & WOODEN PIER ===
+  // Cozy split-rail wooden garden fence flanking the cabin veggie plot
+  const fencePosts: [number, number][] = [
+    [7.5, -10.3],
+    [8.7, -10.3],
+    [9.9, -10.3],
+    [9.9, -9.1],
+    [8.7, -9.1],
+    [7.5, -9.1],
+  ]
+  for (let i = 0; i < fencePosts.length; i++) {
+    const [fx, fz] = fencePosts[i]
+    const fy = ground(fx, fz)
+    b.tube('#82502f', [fx, fy + 0.34, fz], 0.075, 0.085, 0.78, 6)
+    if (i < fencePosts.length - 1) {
+      const [nx, nz] = fencePosts[i + 1]
+      const ny = ground(nx, nz)
+      b.stick('#a86f3f', [fx, fy + 0.52, fz], [nx, ny + 0.52, nz], 0.042, 0.042, 5)
+      b.stick('#9a6235', [fx, fy + 0.28, fz], [nx, ny + 0.28, nz], 0.042, 0.042, 5)
+    }
+  }
+  // Raised soil rows, plump pumpkins & leafy greens inside the cabin garden
+  for (const rz of [-9.45, -9.95]) {
+    const ry = ground(8.7, rz)
+    b.box('#784c2e', [8.7, ry + 0.06, rz], [1.95, 0.16, 0.34], [0, 0, 0])
+  }
+  for (const [px, pz, pr] of [
+    [8.05, -9.5, 0.24],
+    [8.65, -9.95, 0.29],
+    [9.35, -9.45, 0.25],
+    [9.25, -10.0, 0.21],
+  ]) {
+    const py = ground(px, pz)
+    b.ball('#f27d21', [px, py + pr * 0.92, pz], [pr * 1.15, pr * 0.86, pr * 1.15], undefined, 1)
+    b.stick('#4a7f2c', [px, py + pr * 1.55, pz], [px + 0.04, py + pr * 2.05, pz], 0.032, 0.02, 5)
+  }
+  for (const [lx, lz] of [
+    [8.0, -9.95],
+    [8.6, -9.45],
+    [9.0, -9.7],
+  ]) {
+    const ly = ground(lx, lz)
+    b.gem('#4da83a', [lx, ly + 0.18, lz], [0.24, 0.18, 0.24], undefined, 0.35)
+    b.gem('#75c946', [lx + 0.08, ly + 0.24, lz + 0.04], [0.16, 0.14, 0.16], undefined, 0.3)
+  }
+
+  // Stepping-stone garden trail from wooden bridge up to cabin front steps
+  for (const [tx, tz, tr] of [
+    [4.95, -6.9, 0.34],
+    [5.45, -7.6, 0.31],
+    [5.85, -8.35, 0.35],
+    [6.25, -9.15, 0.32],
+    [6.55, -9.95, 0.34],
+    [6.75, -10.65, 0.33],
+  ]) {
+    const ty = ground(tx, tz)
+    b.gem('#c7c0ae', [tx, ty + 0.03, tz], [tr * 1.15, 0.09, tr * 0.95], [0, tx * 0.7, 0], 0.25)
+  }
+
+  // Cozy wooden pier/jetty jutting onto the upper river beside the cabin trail
+  const pierZ = -9.5
+  for (let i = 0; i < 6; i++) {
+    const px = 4.25 - i * 0.28
+    b.box(i % 2 === 0 ? '#b07440' : '#9c6434', [px, 0.38, pierZ], [0.24, 0.08, 1.12])
+  }
+  for (const px of [4.15, 3.0]) {
+    for (const dz of [-0.46, 0.46]) {
+      b.tube('#6b3f24', [px, 0.22, pierZ + dz], 0.075, 0.085, 0.95, 7)
+    }
+  }
+  // Wooden mooring bollard at pier tip
+  b.tube('#7a4829', [2.95, 0.56, pierZ + 0.42], 0.09, 0.095, 0.34, 7)
+
   // === MUSHROOM CLUSTERS ===
   for (const [u, v] of [
     [5.4, 3.85],
@@ -793,6 +872,7 @@ function props(b: Batch, _portrait: boolean) {
     [7.4, 5.4],
     [-6.9, 5.3],
     [5.6, -0.6],
+    [5.1, -11.4],
   ]) {
     for (let i = 0; i < 3; i++) {
       const x = u + i * 0.28,

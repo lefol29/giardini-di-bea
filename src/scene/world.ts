@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { applyLight } from './exposure'
 import { animal } from './animals'
-import { species, type Species } from '../guide'
+import { species, type FocusId, type Mood, type Species } from '../guide'
 import { ground, landscape, river, width } from './landscape'
-import { alpine, stream, pollen } from './atmosphere'
+import { alpine, stream, pollen, petals } from './atmosphere'
 import { createContraptions } from './contraptions'
 import { Batch, lights, type XYZ, pi, sin, cos, clamp } from './model'
 
@@ -57,14 +57,47 @@ function sampleCircuit(
   }
 }
 
+const C_WHITE = new T.Color('#ffffff')
+const C_TERRAIN_GOLD = new T.Color('#ffe3bf')
+const C_TERRAIN_NIGHT = new T.Color('#6679a8')
+const C_PEAKS_GOLD = new T.Color('#ffd8b6')
+const C_PEAKS_NIGHT = new T.Color('#7687b5')
+const C_FAR_GOLD = new T.Color('#ffdfb8')
+const C_FAR_NIGHT = new T.Color('#5b6d9c')
+const C_FALLS_GOLD = new T.Color('#ffefd6')
+const C_FALLS_NIGHT = new T.Color('#8caad8')
+const C_CLOUDS_GOLD = new T.Color('#ffd1a8')
+const C_CLOUDS_NIGHT = new T.Color('#8b95ba')
+const C_SUN_MORN = new T.Color('#fff0d6')
+const C_SUN_GOLD = new T.Color('#ffbe78')
+const C_SUN_NIGHT = new T.Color('#9ab8ff')
+const C_HEMI_SKY_MORN = new T.Color('#d0e7ff')
+const C_HEMI_SKY_GOLD = new T.Color('#ffd3a8')
+const C_HEMI_SKY_NIGHT = new T.Color('#6f86bf')
+const C_HEMI_GND_MORN = new T.Color('#f0c4af')
+const C_HEMI_GND_GOLD = new T.Color('#d98d62')
+const C_HEMI_GND_NIGHT = new T.Color('#444e6b')
+const C_RIM_MORN = new T.Color('#ffefd5')
+const C_RIM_GOLD = new T.Color('#ffd699')
+const C_RIM_NIGHT = new T.Color('#ffba78')
+const C_FOG_MORN = new T.Color('#d8edeb')
+const C_FOG_GOLD = new T.Color('#f4cfa4')
+const C_FOG_NIGHT = new T.Color('#334369')
+
+function blend3(out: T.Color, a: T.Color, b: T.Color, c: T.Color, tGold: number, tNight: number) {
+  out.copy(a).lerp(b, tGold).lerp(c, tNight)
+}
+
 export function createWorld(portrait: boolean, baked: Uint8Array) {
   const group = new T.Group()
-  const { sky, clouds, peaks, far, birds } = alpine()
+  const { sky, clouds, peaks, far, birds, skyMood } = alpine()
   const [main, meadow] = landscape(portrait)
-  const { water, falls, rings, foam, flecks, time } = stream()
+  const { water, falls, rings, foam, flecks, time, waterMood } = stream()
   const contraptions = createContraptions()
   applyLight([main, meadow], baked)
   const [sun, hemi, rim] = lights(20, 2048)
+  const dust = pollen()
+  const blossomPetals = petals()
   group.add(
     sun,
     hemi,
@@ -82,12 +115,13 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
     ...foam,
     flecks,
     contraptions.group,
+    dust,
+    blossomPetals,
   )
-  for (const item of [sky, clouds, peaks, far, main, meadow, falls]) item.layers.set(1)
+  // Keep clouds on Layer 0 so they drift continuously without invalidating the Layer 1 cache
+  for (const item of [sky, peaks, far, main, meadow, falls]) item.layers.set(1)
   hemi.layers.enable(1)
   rim.layers.enable(1)
-  const dust = pollen()
-  group.add(dust)
   const map = shadowTexture()
 
   function addShadow(x: number, y: number, z: number, s: number, opacity = 0.9) {
@@ -274,15 +308,75 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
   group.add(drops)
 
   let lastBearWander = 0
+  let moodVal = 0
+  let appliedMood = -1
+  let moodVersion = 0
 
-  function update(t: number, selected: Species | null, pixels: number, dt = 0.016) {
+  const mainMat = main.material as T.MeshBasicMaterial
+  const meadowMat = meadow.material as T.MeshBasicMaterial
+  const peaksMat = peaks.material as T.MeshBasicMaterial
+  const farMat = far.material as T.MeshLambertMaterial
+  const fallsMat = falls.material as T.MeshBasicMaterial
+  const cloudsMat = clouds.material as T.MeshBasicMaterial
+  const flecksMat = flecks.material as T.MeshBasicMaterial
+  const foamMats = foam.map((p) => p.material as T.MeshBasicMaterial)
+
+  function update(
+    t: number,
+    selected: FocusId | null,
+    pixels: number,
+    dt = 0.016,
+    mood: Mood = 'mattina',
+    fog?: T.Fog | T.FogExp2 | null,
+  ) {
+    const stepDt = t === 0 ? 0 : clamp(dt, 0, 0.05)
+    const targetMood = mood === 'mattina' ? 0 : mood === 'oro' ? 1 : 2
+    if (t === 0 || dt > 0.27) {
+      moodVal = targetMood
+    } else if (Math.abs(moodVal - targetMood) > 0.002) {
+      moodVal += (targetMood - moodVal) * clamp(stepDt * 3.8, 0, 1)
+      if (Math.abs(moodVal - targetMood) <= 0.002) moodVal = targetMood
+    }
+
+    if (moodVal !== appliedMood) {
+      appliedMood = moodVal
+      moodVersion++
+      const tGold = clamp(moodVal, 0, 1)
+      const tNight = clamp(moodVal - 1, 0, 1)
+      skyMood.value = moodVal
+      waterMood.value = moodVal
+      dust.material.uniforms.mood.value = moodVal
+
+      blend3(mainMat.color, C_WHITE, C_TERRAIN_GOLD, C_TERRAIN_NIGHT, tGold, tNight)
+      blend3(meadowMat.color, C_WHITE, C_TERRAIN_GOLD, C_TERRAIN_NIGHT, tGold, tNight)
+      blend3(peaksMat.color, C_WHITE, C_PEAKS_GOLD, C_PEAKS_NIGHT, tGold, tNight)
+      blend3(farMat.color, C_WHITE, C_FAR_GOLD, C_FAR_NIGHT, tGold, tNight)
+      blend3(fallsMat.color, C_WHITE, C_FALLS_GOLD, C_FALLS_NIGHT, tGold, tNight)
+      blend3(cloudsMat.color, C_WHITE, C_CLOUDS_GOLD, C_CLOUDS_NIGHT, tGold, tNight)
+      blend3(flecksMat.color, C_WHITE, C_FALLS_GOLD, C_FALLS_NIGHT, tGold, tNight)
+      for (const fm of foamMats) blend3(fm.color, C_WHITE, C_FALLS_GOLD, C_FALLS_NIGHT, tGold, tNight)
+
+      blend3(sun.color, C_SUN_MORN, C_SUN_GOLD, C_SUN_NIGHT, tGold, tNight)
+      sun.intensity = 3.31 + tGold * 0.24 - tNight * 2.2
+      blend3(hemi.color, C_HEMI_SKY_MORN, C_HEMI_SKY_GOLD, C_HEMI_SKY_NIGHT, tGold, tNight)
+      blend3(hemi.groundColor, C_HEMI_GND_MORN, C_HEMI_GND_GOLD, C_HEMI_GND_NIGHT, tGold, tNight)
+      hemi.intensity = 1.33 - tGold * 0.15 - tNight * 0.13
+      blend3(rim.color, C_RIM_MORN, C_RIM_GOLD, C_RIM_NIGHT, tGold, tNight)
+      rim.intensity = 1.25 + tGold * 0.2 - tNight * 0.55
+
+      if (fog) blend3(fog.color, C_FOG_MORN, C_FOG_GOLD, C_FOG_NIGHT, tGold, tNight)
+    }
+
     dust.material.uniforms.time.value = t
     dust.material.uniforms.pixels.value = pixels
+    blossomPetals.material.uniforms.time.value = t
+    blossomPetals.material.uniforms.pixels.value = pixels
     time.value = t
-    contraptions.update(t)
+    contraptions.update(t, moodVal)
 
-    const stepDt = t === 0 ? 0 : clamp(dt, 0, 0.05)
-
+    // Drifting clouds (Layer 0, zero Layer 1 cache invalidation) & alpine birds
+    clouds.position.x = sin(t * 0.032) * 14
+    clouds.position.y = sin(t * 0.06) * 0.25
     birds.position.x = 5 + sin(t * 0.079) * 18
     birds.position.y = 11.2 + sin(t * 0.55) * 0.48
     for (const [i, p] of foam.entries()) p.position.y = 0.12 * sin(i * 7.1 + t * 3.1)
@@ -515,6 +609,8 @@ export function createWorld(portrait: boolean, baked: Uint8Array) {
       hopperShadow.position.set(hc.x, hc.baseY + 0.02, hc.z)
       hopperShadow.scale.setScalar((1 - hc.arcY * 0.45) * 1.4)
     }
+
+    return moodVersion
   }
 
   return { group, update, actors, sun }

@@ -592,21 +592,384 @@ function buildVinePulley() {
   }
 }
 
+/**
+ * Gentle rising smoke puffs drifting from the alpine cabin chimney.
+ */
+function buildChimneySmoke() {
+  const root = new T.Group()
+  const cx = 6.8 + 1.14
+  const cz = -13.2 - 0.402
+  const cy = ground(6.8, -13.2) - 0.1 + 4.78
+  const puffs: { mesh: T.Mesh; mat: T.MeshBasicMaterial; phase: number }[] = []
+
+  const geo = new T.DodecahedronGeometry(0.24, 0)
+  for (let i = 0; i < 7; i++) {
+    const mat = new T.MeshBasicMaterial({
+      color: '#fffaf0',
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    })
+    const mesh = new T.Mesh(geo, mat)
+    root.add(mesh)
+    puffs.push({ mesh, mat, phase: i / 7 })
+  }
+
+  return {
+    group: root,
+    update(t: number) {
+      for (const p of puffs) {
+        const u = (t * 0.19 + p.phase) % 1
+        p.mesh.position.set(
+          cx + u * 1.45 + sin(u * pi * 2 + p.phase * 6) * 0.24,
+          cy + u * 3.1,
+          cz - u * 0.45 + cos(u * pi * 2) * 0.16,
+        )
+        const s = 0.55 + u * 1.45
+        p.mesh.scale.set(s * 1.1, s * 0.85, s)
+        p.mesh.rotation.y = t * 0.4 + p.phase * 5
+        p.mat.opacity = sin(u * pi) * 0.58
+      }
+    },
+  }
+}
+
+/**
+ * Warm glowing cabin windows that softly illuminate at Golden Hour and Twilight.
+ */
+function buildCabinGlow() {
+  const root = new T.Group()
+  const x = 6.8
+  const z = -13.2
+  const y = ground(x, z) - 0.1
+  const mat = new T.MeshBasicMaterial({
+    color: '#ffd257',
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+    side: T.DoubleSide,
+  })
+  const paneGeo = new T.PlaneGeometry(0.72, 0.86)
+  for (const s of [-1, 1]) {
+    const frontWin = new T.Mesh(paneGeo, mat)
+    frontWin.position.set(x + s * 1.05, y + 1.26, z + 2.13)
+    root.add(frontWin)
+  }
+  const roundWin = new T.Mesh(new T.CircleGeometry(0.28, 12), mat)
+  roundWin.position.set(x, y + 2.914, z + 2.23)
+  root.add(roundWin)
+
+  // Soft warm radial halo around cabin windows at dusk
+  const haloCanvas = document.createElement('canvas')
+  haloCanvas.width = haloCanvas.height = 64
+  const ctx = haloCanvas.getContext('2d')!
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 32)
+  grad.addColorStop(0, 'rgba(255, 212, 96, 0.85)')
+  grad.addColorStop(0.45, 'rgba(255, 168, 56, 0.35)')
+  grad.addColorStop(1, 'rgba(255, 140, 40, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 64, 64)
+  const haloMat = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(haloCanvas),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    side: T.DoubleSide,
+  })
+  const haloGeo = new T.PlaneGeometry(2.2, 2.2)
+  for (const [hx, hy, hz, sc] of [
+    [x - 1.05, y + 1.26, z + 2.22, 0.9],
+    [x + 1.05, y + 1.26, z + 2.22, 0.9],
+    [x, y + 2.92, z + 2.28, 0.72],
+  ] as [number, number, number, number][]) {
+    const h = new T.Mesh(haloGeo, haloMat)
+    h.position.set(hx, hy, hz)
+    h.scale.setScalar(sc)
+    root.add(h)
+  }
+
+  return {
+    group: root,
+    update(moodVal: number) {
+      const glow = smoothstep(0.35, 1.85, moodVal)
+      mat.opacity = glow * 0.98
+      haloMat.opacity = glow * 0.92
+      root.visible = glow > 0.02
+    },
+  }
+}
+
+/**
+ * 6 colorful low-poly butterflies fluttering over wildflowers, orchards, and the cabin garden.
+ */
+function buildButterflies() {
+  const root = new T.Group()
+  const configs = [
+    { cx: -6.2, cy: 1.5, cz: -1.8, rx: 1.9, rz: 1.4, speed: 0.72, phase: 0.3, col: '#ffe047' },
+    { cx: 5.5, cy: 1.4, cz: 0.5, rx: 1.8, rz: 1.6, speed: -0.68, phase: 1.5, col: '#5fd4ff' },
+    { cx: 8.6, cy: 2.3, cz: -9.8, rx: 1.9, rz: 1.5, speed: 0.78, phase: 2.6, col: '#ff7d8e' },
+    { cx: -7.8, cy: 1.9, cz: 2.8, rx: 1.6, rz: 1.4, speed: 0.65, phase: 3.9, col: '#c78eff' },
+    { cx: 6.8, cy: 1.6, cz: 3.4, rx: 1.5, rz: 1.3, speed: -0.75, phase: 5.0, col: '#ffad5c' },
+    { cx: 4.4, cy: 1.7, cz: -7.4, rx: 1.7, rz: 1.4, speed: 0.8, phase: 0.9, col: '#7af0b8' },
+  ]
+
+  const flies = configs.map((cfg) => {
+    const holder = new T.Group()
+    const bodyBatch = new Batch()
+    bodyBatch.stick('#2e2028', [0, 0, -0.09], [0, 0, 0.09], 0.02, 0.022, 5)
+    holder.add(bodyBatch.mesh(false))
+
+    const makeWing = (side: number) => {
+      const wb = new Batch()
+      wb.tri(
+        [0, 0, 0.06],
+        [side * 0.22, 0.06, 0.14],
+        [side * 0.18, 0.02, -0.05],
+        cfg.col,
+        '#fff9eb',
+        cfg.col,
+      )
+      wb.tri(
+        [0, 0, -0.02],
+        [side * 0.16, 0.02, -0.04],
+        [side * 0.11, -0.02, -0.14],
+        cfg.col,
+        cfg.col,
+        '#fff9eb',
+      )
+      const mesh = wb.mesh(false)
+      holder.add(mesh)
+      return mesh
+    }
+    const leftWing = makeWing(-1)
+    const rightWing = makeWing(1)
+    holder.position.set(cfg.cx, cfg.cy, cfg.cz)
+    root.add(holder)
+    return { ...cfg, holder, leftWing, rightWing }
+  })
+
+  return {
+    group: root,
+    update(t: number) {
+      for (const [idx, f] of flies.entries()) {
+        const a = t * f.speed + f.phase
+        const x = f.cx + sin(a) * f.rx
+        const z = f.cz + sin(a * 0.68 + f.phase) * f.rz
+        const y = f.cy + sin(a * 2.3) * 0.34
+        const na = a + 0.06 * Math.sign(f.speed)
+        const nx = f.cx + sin(na) * f.rx
+        const nz = f.cz + sin(na * 0.68 + f.phase) * f.rz
+        f.holder.position.set(x, y, z)
+        f.holder.rotation.y = Math.atan2(nx - x, nz - z)
+        const flap = sin(t * 16 + idx * 1.9) * 0.85
+        f.leftWing.rotation.z = flap
+        f.rightWing.rotation.z = -flap
+      }
+    },
+  }
+}
+
+/**
+ * 3 iridescent dragonflies hovering and darting above the frog lagoon & lily pads.
+ */
+function buildDragonflies() {
+  const root = new T.Group()
+  const configs = [
+    { cx: 2.2, cy: 0.72, cz: 4.5, rx: 1.5, rz: 1.3, speed: 0.58, phase: 0.2, col: '#2be4d2' },
+    { cx: 0.2, cy: 0.82, cz: 3.1, rx: 1.7, rz: 1.6, speed: -0.52, phase: 2.4, col: '#69c4ff' },
+    { cx: 3.4, cy: 0.68, cz: 5.8, rx: 1.3, rz: 1.2, speed: 0.64, phase: 4.3, col: '#a88cff' },
+  ]
+
+  const bugs = configs.map((cfg) => {
+    const holder = new T.Group()
+    const bb = new Batch()
+    bb.stick(cfg.col, [0, 0, -0.26], [0, 0, 0.14], 0.022, 0.032, 5)
+    bb.ball('#1f2230', [0, 0.01, 0.16], [0.042, 0.038, 0.042], undefined, 0)
+    holder.add(bb.mesh(false))
+
+    const wings: T.Mesh[] = []
+    for (const s of [-1, 1]) {
+      const wb = new Batch()
+      wb.box('#e8fcff', [s * 0.16, 0.01, 0.04], [0.28, 0.012, 0.06], [0, s * 0.12, 0])
+      wb.box('#d2f6ff', [s * 0.14, 0.01, -0.04], [0.24, 0.012, 0.055], [0, -s * 0.12, 0])
+      const wm = wb.mesh(false)
+      holder.add(wm)
+      wings.push(wm)
+    }
+    holder.position.set(cfg.cx, cfg.cy, cfg.cz)
+    root.add(holder)
+    return { ...cfg, holder, wings }
+  })
+
+  return {
+    group: root,
+    update(t: number) {
+      for (const [idx, b] of bugs.entries()) {
+        // Staccato hover-and-dart cadence using stepped smooth ease
+        const raw = t * b.speed + b.phase
+        const dart = raw + sin(raw * 2) * 0.42
+        const x = b.cx + cos(dart) * b.rx
+        const z = b.cz + sin(dart * 0.85) * b.rz
+        const y = b.cy + sin(t * 3.1 + b.phase) * 0.14
+        const nx = b.cx + cos(dart + 0.06 * Math.sign(b.speed)) * b.rx
+        const nz = b.cz + sin((dart + 0.06 * Math.sign(b.speed)) * 0.85) * b.rz
+        b.holder.position.set(x, y, z)
+        b.holder.rotation.y = Math.atan2(nx - x, nz - z)
+        const buzz = sin(t * 46 + idx * 2.1) * 0.34
+        b.wings[0].rotation.z = buzz
+        b.wings[1].rotation.z = -buzz
+      }
+    },
+  }
+}
+
+/**
+ * 2 perched songbirds (robin on the wooden bridge rail & bluebird on the cabin garden fence).
+ */
+function buildSongbirds() {
+  const root = new T.Group()
+  const fenceY = ground(7.5, -9.1) + 0.74
+  const configs = [
+    { x: 1.5, y: 1.72, z: -5.88, body: '#6b4d3e', belly: '#ee6034', phase: 0.4, angle: 0.4 },
+    { x: 7.5, y: fenceY, z: -9.1, body: '#3c9be0', belly: '#fff1cc', phase: 2.3, angle: -0.6 },
+  ]
+
+  const birds = configs.map((cfg) => {
+    const holder = new T.Group()
+    const bb = new Batch()
+    bb.ball(cfg.body, [0, 0.14, 0], [0.12, 0.11, 0.15], undefined, 1)
+    bb.ball(cfg.belly, [0, 0.12, 0.07], [0.095, 0.085, 0.09], undefined, 1)
+    bb.ball(cfg.body, [0, 0.24, 0.08], [0.085, 0.08, 0.085], undefined, 1)
+    bb.tube('#ffae24', [0, 0.23, 0.18], 0.008, 0.032, 0.09, 5, [pi / 2, 0, 0])
+    bb.box(cfg.body, [0, 0.14, -0.18], [0.07, 0.03, 0.14], [0.28, 0, 0])
+    for (const s of [-1, 1]) {
+      bb.ball('#191418', [s * 0.055, 0.26, 0.135], [0.02, 0.02, 0.02], undefined, 0)
+    }
+    holder.add(bb.mesh())
+    holder.position.set(cfg.x, cfg.y, cfg.z)
+    holder.rotation.y = cfg.angle
+    root.add(holder)
+    return { ...cfg, holder }
+  })
+
+  return {
+    group: root,
+    update(t: number) {
+      for (const b of birds) {
+        const cycle = (t * 0.35 + b.phase) % 1
+        const hop = cycle > 0.78 ? sin(((cycle - 0.78) / 0.22) * pi) * 0.16 : 0
+        b.holder.position.y = b.y + hop
+        b.holder.rotation.y = b.angle + sin(t * 1.4 + b.phase) * 0.55
+        b.holder.rotation.x = sin(t * 2.8 + b.phase) * 0.08
+      }
+    },
+  }
+}
+
+/**
+ * Floating leaf-and-petal sailboat drifting down the main river under the bridge
+ * + moored wooden rowboat bobbing gently at the cabin wooden pier.
+ */
+function buildRiverBoats() {
+  const root = new T.Group()
+
+  // 1. Charming miniature leaf sailboat
+  const leafBoat = new T.Group()
+  const lb = new Batch()
+  // Curved emerald leaf hull
+  lb.ball('#4ca832', [0, 0.04, 0], [0.34, 0.1, 0.62], undefined, 2)
+  lb.ball('#78cf42', [0, 0.09, 0], [0.26, 0.06, 0.5], undefined, 1)
+  // Tiny twig mast + cream flower-petal sail
+  lb.stick('#6f4326', [0, 0.08, 0.02], [0, 0.82, 0.02], 0.024, 0.018, 5)
+  lb.tri([0, 0.22, 0.05], [0, 0.78, 0.04], [0.38, 0.38, -0.08], '#fff7e0', '#ffdce8', '#fffaf0')
+  lb.tri([0, 0.22, 0.05], [0, 0.78, 0.04], [-0.24, 0.34, -0.04], '#fff0d6', '#fffaf0', '#ffe4c4')
+  leafBoat.add(lb.mesh())
+  root.add(leafBoat)
+
+  // 2. Moored wooden rowboat at the upper cabin pier (x=2.45, z=-9.5)
+  const rowboat = new T.Group()
+  const rb = new Batch()
+  rb.ball('#9c5f34', [0, 0.1, 0], [0.58, 0.24, 1.05], undefined, 2)
+  rb.ball('#6b3f24', [0, 0.22, 0], [0.46, 0.12, 0.86], undefined, 1)
+  rb.box('#c78d52', [0, 0.26, 0.18], [0.76, 0.06, 0.18])
+  rb.box('#c78d52', [0, 0.26, -0.22], [0.76, 0.06, 0.18])
+  // Mini resting wooden oars
+  rb.stick('#d9a05d', [-0.46, 0.3, -0.35], [-0.32, 0.28, 0.45], 0.028, 0.022, 5)
+  rb.stick('#d9a05d', [0.46, 0.3, -0.35], [0.32, 0.28, 0.45], 0.028, 0.022, 5)
+  rowboat.add(rb.mesh())
+  rowboat.position.set(2.25, 0.04, -9.5)
+  rowboat.rotation.y = 0.22
+  root.add(rowboat)
+
+  // Helper matching landscape.ts river(z)
+  const riverX = (z: number) => 0.35 + 1.85 * sin(-(z + 2.0) * 0.32)
+
+  return {
+    group: root,
+    update(t: number) {
+      // Leaf boat drifts gracefully downstream from z = -10.2 to +11.6 (34s calm voyage)
+      const p = (t * 0.029 + 0.18) % 1
+      const z = -10.2 + p * 21.8
+      const wobble = sin(p * pi * 6) * 0.48
+      const x = riverX(z) + wobble
+      const nz = z + 0.35
+      const nx = riverX(nz) + sin((p + 0.016) * pi * 6) * 0.48
+      const fadeScale = smoothstep(0, 0.06, p) * (1 - smoothstep(0.92, 1, p))
+      leafBoat.position.set(x, 0.04 + sin(t * 2.8) * 0.022, z)
+      leafBoat.rotation.y = Math.atan2(nx - x, nz - z)
+      leafBoat.rotation.z = sin(t * 2.1) * 0.11
+      leafBoat.scale.setScalar(Math.max(0.01, fadeScale))
+
+      // Moored wooden rowboat bobs peacefully beside the pier
+      rowboat.position.y = 0.04 + sin(t * 1.9 + 0.6) * 0.032
+      rowboat.rotation.z = sin(t * 1.45) * 0.055
+      rowboat.rotation.x = cos(t * 1.2) * 0.035
+    },
+  }
+}
+
 export function createContraptions() {
   const group = new T.Group()
   const brooks = buildBrooks()
   const wheel = buildWestWaterwheel()
   const bamboo = buildEastBambooFountain()
   const pulley = buildVinePulley()
+  const smoke = buildChimneySmoke()
+  const cabinGlow = buildCabinGlow()
+  const butterflies = buildButterflies()
+  const dragonflies = buildDragonflies()
+  const songbirds = buildSongbirds()
+  const boats = buildRiverBoats()
 
-  group.add(brooks.group, wheel.group, bamboo.group, pulley.group)
+  group.add(
+    brooks.group,
+    wheel.group,
+    bamboo.group,
+    pulley.group,
+    smoke.group,
+    cabinGlow.group,
+    butterflies.group,
+    dragonflies.group,
+    songbirds.group,
+    boats.group,
+  )
 
-  function update(t: number) {
+  function update(t: number, moodVal = 0) {
     brooks.update(t)
     wheel.update(t)
     bamboo.update(t)
     pulley.update(t)
+    smoke.update(t)
+    cabinGlow.update(moodVal)
+    butterflies.update(t)
+    dragonflies.update(t)
+    songbirds.update(t)
+    boats.update(t)
   }
 
   return { group, update }
 }
+

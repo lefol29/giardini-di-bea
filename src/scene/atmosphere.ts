@@ -1,25 +1,41 @@
 import * as T from 'three'
-import { Batch, type XYZ, rnd, reseed, pi, cos, sin, abs, mix, color, clamp } from './model'
+import { Batch, type XYZ, rnd, reseed, pi, cos, sin, abs, mix, color } from './model'
 import { pine, river, width, waterfallX } from './landscape'
 import { sides } from './animals'
 
 export function alpine() {
   reseed(381)
   const b = new Batch()
+  const skyMood = { value: 0 }
   const sky = new T.Mesh(
     new T.SphereGeometry(180, 32, 18),
     new T.ShaderMaterial({
+      uniforms: { mood: skyMood },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 v;
     void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec3 v;
+    uniform float mood;
     void main(){
       vec3 d=normalize(v-vec3(0.,8.4,25.5));
-      vec3 sky=mix(vec3(1.,.925,.679),vec3(.101,.559,.931),smoothstep(-.023,.204,d.y));
-      float dist=length(d-normalize(vec3(-.126,.12,-1.)));
-      sky+=vec3(.76,.45,.085)*exp(-dist*12.);
-      sky=mix(sky,vec3(1.,.992,.769),1.-smoothstep(.025,.026,dist));
+      float h=smoothstep(-.023,.24,d.y);
+      vec3 mBot=vec3(1.,.925,.679), mTop=vec3(.101,.559,.931);
+      vec3 gBot=vec3(1.,.73,.42),   gTop=vec3(.24,.40,.72);
+      vec3 nBot=vec3(.56,.34,.45),  nTop=vec3(.07,.13,.29);
+      float tGold=clamp(mood,0.,1.);
+      float tNight=clamp(mood-1.,0.,1.);
+      vec3 bot=mix(mix(mBot,gBot,tGold),nBot,tNight);
+      vec3 top=mix(mix(mTop,gTop,tGold),nTop,tNight);
+      vec3 sky=mix(bot,top,h);
+      vec3 sunDir=normalize(mix(vec3(-.126,.12,-1.),vec3(-.18,.07,-1.),tGold));
+      float dist=length(d-sunDir);
+      vec3 glowCol=mix(vec3(.76,.45,.085),vec3(.92,.42,.12),tGold);
+      glowCol=mix(glowCol,vec3(.32,.40,.62),tNight);
+      sky+=glowCol*exp(-dist*11.);
+      vec3 discCol=mix(vec3(1.,.992,.769),vec3(1.,.91,.62),tGold);
+      discCol=mix(discCol,vec3(.95,.96,1.),tNight);
+      sky=mix(sky,discCol,1.-smoothstep(.024,.026,dist));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`,
@@ -110,19 +126,21 @@ export function alpine() {
   flock.material.fog = false
   birds.add(flock)
   birds.position.set(6, 11.2, -34)
-  return { sky, clouds, peaks, far, birds }
+  return { sky, clouds, peaks, far, birds, skyMood }
 }
 
 export function stream() {
   const time = { value: 0 }
+  const waterMood = { value: 0 }
   const water = new T.Mesh(
-    new T.PlaneGeometry(56, 44),
+    new T.PlaneGeometry(58, 48),
     new T.ShaderMaterial({
-      uniforms: { time },
+      uniforms: { time, mood: waterMood },
       vertexShader: `varying vec3 v;
     void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}`,
       fragmentShader: `varying vec3 v;
     uniform float time;
+    uniform float mood;
     float hash(vec2 p){return fract(sin(dot(p,vec2(23.1261,73.3247)))*7453.95);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -145,14 +163,20 @@ export function stream() {
       color+=floor(6.*(n*.71+.31*ripple))*.023-.046;
       float light=smoothstep(.91,.957,n)*.65+smoothstep(.93,.99,ripple)*.38;
       light+=.7*(1.-smoothstep(.001,.043,abs(s-.29)));
-      color+=light*vec3(.85,1.,1.);
+      float tGold=clamp(mood,0.,1.);
+      float tNight=clamp(mood-1.,0.,1.);
+      vec3 tint=mix(vec3(1.),vec3(1.06,.92,.78),tGold);
+      tint=mix(tint,vec3(.42,.52,.78),tNight);
+      vec3 spec=mix(vec3(.85,1.,1.),vec3(1.,.86,.56),tGold);
+      spec=mix(spec,vec3(.78,.88,1.),tNight);
+      color=color*tint+light*spec;
       gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`,
     }),
   )
   water.rotation.x = -pi * 0.5
-  water.position.z = -2.0
+  water.position.z = -2.2
   reseed(2381)
   const b = new Batch()
   for (let i = 0; i < 18; i++) {
@@ -206,34 +230,94 @@ export function stream() {
     b.ball('#bcfaf4', [x, 0.017, z], [r, 0.009, r * 0.165])
   }
   const flecks = b.mesh(false)
-  return { water, falls, rings, foam, flecks, time }
+  return { water, falls, rings, foam, flecks, time, waterMood }
 }
 
 export function pollen() {
   const p = []
-  for (let i = 0; i < 240; i++) p.push(rnd(-18, 18), rnd(0.4, 6.2), rnd(-10, 11))
+  for (let i = 0; i < 240; i++) p.push(rnd(-18, 18), rnd(0.4, 6.2), rnd(-14, 11))
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  const material = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 }, pixels: { value: 0 }, mood: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `uniform float time,pixels,mood;
+      varying float glow;
+      varying float firefly;
+      void main(){
+        float phase=position.x*11.+position.y*24.;
+        firefly=clamp(mood-0.65,0.,1.35);
+        vec3 p=position+vec3(.26*sin(time*.78+phase),.32*sin(time*.74+phase*.14),.12*cos(phase+time));
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        glow=pow(max(0.,sin(phase+time*(.97+firefly*.55))),2.4);
+        float sz=pixels*(.155+firefly*.085)/-mv.z;
+        gl_PointSize=clamp(sz,3.,24.);
+      }`,
+    fragmentShader: `varying float glow;
+      varying float firefly;
+      void main(){
+        vec2 p=gl_PointCoord-.5;
+        float g=exp(-dot(p,p)*15.)*(.48+firefly*.35)+exp(-dot(p,p)*78.);
+        vec3 col=mix(vec3(1.,.945,.58),vec3(1.,.86,.32),clamp(firefly,0.,1.));
+        gl_FragColor=vec4(col,min(1.,g*glow*(1.+firefly*.65)));
+      }`,
+  })
+  return new T.Points(geo, material)
+}
+
+/**
+ * Zero-CPU-cost GPU drifting cherry blossom petals & meadow leaves riding the alpine breeze.
+ */
+export function petals() {
+  reseed(941)
+  const pos: number[] = []
+  const col: number[] = []
+  const palette = ['#ffb7cf', '#ffd6e4', '#fff5f8', '#a8e356', '#ffd966']
+  const tmp = new T.Color()
+  for (let i = 0; i < 90; i++) {
+    pos.push(rnd(-16, 16), rnd(0.8, 7.2), rnd(-14, 9))
+    tmp.set(palette[i % palette.length])
+    col.push(tmp.r, tmp.g, tmp.b)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
   const material = new T.ShaderMaterial({
     uniforms: { time: { value: 0 }, pixels: { value: 0 } },
     transparent: true,
     depthWrite: false,
-    blending: T.AdditiveBlending,
-    vertexShader: `uniform float time,pixels;
-      varying float glow;
+    vertexShader: `attribute vec3 color;
+      uniform float time,pixels;
+      varying vec3 vCol;
+      varying float vFade;
+      varying float vAng;
       void main(){
-        float phase=position.x*11.+position.y*24.;
-        vec3 p=position+vec3(.21*sin(time*.78+phase),.27*sin(time*.74+phase*.14),.08*cos(phase+time));
+        vCol=color;
+        float seed=position.x*7.1+position.z*13.3;
+        float cycle=fract((time*0.095)+fract(seed*0.17));
+        vec3 p=position;
+        p.x+=sin(time*0.8+seed)*0.9+(cycle-0.5)*7.5;
+        p.y=mix(6.8,0.4,cycle)+sin(time*2.1+seed)*0.22;
+        p.z+=cos(time*0.65+seed)*0.7+(cycle-0.5)*3.2;
+        vFade=sin(cycle*3.14159);
+        vAng=time*2.4+seed;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        glow=pow(max(0.,sin(phase+time*.97)),3.);
-        gl_PointSize=clamp(pixels*.155/-mv.z,3.,19.);
+        gl_PointSize=clamp(pixels*0.115/-mv.z,3.0,13.0);
       }`,
-    fragmentShader: `varying float glow;
+    fragmentShader: `varying vec3 vCol;
+      varying float vFade;
+      varying float vAng;
       void main(){
-        vec2 p=gl_PointCoord-.5;
-        float g=exp(-dot(p,p)*17.)*.45+exp(-dot(p,p)*82.);
-        gl_FragColor=vec4(1.,.945,.58,g*glow);
+        vec2 p=gl_PointCoord-0.5;
+        float c=cos(vAng),s=sin(vAng);
+        vec2 q=vec2(p.x*c-p.y*s,p.x*s+p.y*c);
+        float d=length(vec2(q.x*1.25,q.y*2.1));
+        if(d>0.5) discard;
+        gl_FragColor=vec4(vCol,vFade*0.92);
       }`,
   })
   return new T.Points(geo, material)

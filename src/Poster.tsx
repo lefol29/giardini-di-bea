@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReserveProps, Selection } from './Reserve'
-import { guide, species, type Species } from './guide'
+import { guide, species, type FocusId, type Landmark, type Species } from './guide'
 
 function canRender() {
   try {
@@ -21,6 +21,13 @@ const coords: Record<Species, [number, number, number, number]> = {
   pesce: [0.481, 0.565, 0.467, 0.535],
   rana: [0.618, 0.606, 0.699, 0.561],
 }
+const landmarkCoords: Record<Landmark, [number, number, number, number]> = {
+  cascata: [0.505, 0.32, 0.505, 0.36],
+  baita: [0.68, 0.30, 0.76, 0.35],
+  mulino: [0.28, 0.47, 0.14, 0.48],
+  fontana: [0.62, 0.41, 0.72, 0.45],
+}
+const isSpecies = (id: FocusId): id is Species => (species as readonly string[]).includes(id)
 const measure = () => [window.innerWidth, window.innerHeight]
 function position(selected: Selection, width: number, height: number) {
   const portrait = width / height < 0.935
@@ -44,8 +51,9 @@ function position(selected: Selection, width: number, height: number) {
       ')',
   }
 }
-function point(id: Species, portrait: boolean) {
-  return coords[id].slice(portrait ? 2 : 0, portrait ? 4 : 2)
+function point(id: FocusId, portrait: boolean) {
+  const c = isSpecies(id) ? coords[id] : landmarkCoords[id]
+  return c.slice(portrait ? 2 : 0, portrait ? 4 : 2)
 }
 export function Poster({ selected, choose }: Pick<ReserveProps, 'selected' | 'choose'>) {
   const [[width, height], resize] = useState(measure)

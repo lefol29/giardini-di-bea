@@ -108,6 +108,54 @@ svg {
   transition: 0.22s;
   pointer-events: none;
 }
+.landmark-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: opacity 0.22s;
+  touch-action: none;
+}
+.landmark-spot i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f39c2b;
+  border: 2px solid #fffdf5;
+  box-shadow:
+    0 0 0 4px #fffbed66,
+    0 2px 8px #12332a52;
+  transition: transform 0.22s;
+}
+.landmark-spot span {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  color: #fffef3;
+  text-shadow: 0 1px 3px #142c2f80;
+  background: #153e33c4;
+  backdrop-filter: blur(8px);
+  border: 1px solid #ffffff3d;
+  border-radius: 50px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.22s,
+    transform 0.22s;
+}
+.stage.dragging .landmark-spot {
+  opacity: 0.25;
+}
 .shade {
   position: absolute;
   inset: 0;
@@ -133,6 +181,7 @@ header > * {
 .round,
 .pager,
 .journal,
+.voyage,
 .location {
   display: flex;
   align-items: center;
@@ -172,7 +221,7 @@ h1 {
   font-weight: 1000;
 }
 .tools {
-  gap: 14px;
+  gap: 12px;
   position: relative;
 }
 .tool {
@@ -182,14 +231,33 @@ h1 {
   height: 50px;
   min-width: 50px;
 }
-.journal {
-  font-size: 17px;
+.journal,
+.voyage {
+  font-size: 16px;
   font-weight: 900;
-  padding: 0 22px;
-  gap: 10px;
+  padding: 0 20px;
+  gap: 9px;
+}
+.voyage.active {
+  background: #d8edbb;
+  color: #14563a;
+  box-shadow:
+    0 3px 0 #bad398,
+    0 6px 16px #183a2236;
+}
+.mood-oro {
+  background: #fff1cc;
+  color: #b5610a;
+}
+.mood-tramonto {
+  background: #27375e;
+  color: #ffe699;
+  box-shadow:
+    0 3px 0 #192442,
+    0 6px 16px #0a10244d;
 }
 .tool svg {
-  width: 23px;
+  width: 22px;
 }
 .full {
   position: absolute;
@@ -210,12 +278,14 @@ h1 {
   padding: 6px;
   border-radius: 12px;
 }
-.near .brand {
+.near .brand,
+.twilight .brand {
   filter: none;
   position: relative;
   isolation: isolate;
 }
-.near .brand:before {
+.near .brand:before,
+.twilight .brand:before {
   content: '';
   position: absolute;
   inset: -8px -16px -8px -10px;
@@ -309,6 +379,19 @@ nav button[aria-pressed='true'] + button:before {
     background: white;
     transform: translateY(-2px);
   }
+  .mood-tramonto:hover {
+    background: #324678;
+  }
+  .voyage.active:hover {
+    background: #cde8aa;
+  }
+  .stage:not(.dragging) .landmark-spot:hover i {
+    transform: scale(1.28);
+  }
+  .stage:not(.dragging) .landmark-spot:hover span {
+    opacity: 1;
+    transform: translate(-50%, -2px);
+  }
   .round:hover {
     background: #dce7cf;
   }
@@ -316,7 +399,8 @@ nav button[aria-pressed='true'] + button:before {
     transform: translateY(-4px) scale(1.11) rotate(-5deg);
   }
   nav button:not([aria-pressed='true']):hover,
-  .entries button:hover {
+  .entries button:hover,
+  .places button:hover {
     background: #f3efd9;
   }
   .stage:not(.dragging) .spot:hover span {
@@ -325,7 +409,8 @@ nav button[aria-pressed='true'] + button:before {
   }
 }
 dialog,
-.details {
+.details,
+.journey-bar {
   background: var(--cream);
   color: inherit;
   border: 0;
@@ -338,6 +423,7 @@ dialog {
   padding: 0;
   width: min(486px, 93%);
   max-height: 91dvh;
+  overflow: auto;
   text-align: center;
   animation: open 0.24s;
 }
@@ -379,7 +465,7 @@ h2 {
   margin: 9px auto;
 }
 .tip {
-  margin: 22px 0 0;
+  margin: 18px 0 0;
   font-size: 14px;
 }
 .progress {
@@ -426,6 +512,126 @@ h2 {
 }
 .entries .found {
   color: #2a7744;
+}
+.places-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e8e3cb;
+}
+.places-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #547556;
+}
+.places {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.places button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 15px;
+  border: 1px solid #e6e4cc;
+  font-size: 13px;
+  font-weight: 850;
+  color: #214e3a;
+}
+.places svg {
+  width: 14px;
+  height: 14px;
+  color: #d77e1a;
+}
+.journey-bar {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  width: min(650px, 92vw);
+  padding: 16px 20px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  animation: open 0.28s ease-out;
+  z-index: 4;
+}
+.journey-copy {
+  min-width: 0;
+  text-align: left;
+}
+.journey-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #4f7755;
+  margin-bottom: 4px;
+}
+.journey-meta span {
+  background: #e2efd2;
+  color: #1c5838;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.journey-meta i {
+  font-style: normal;
+}
+.journey-bar h3 {
+  font-family: Fraunces, Georgia, serif;
+  font-variation-settings:
+    'SOFT' 85,
+    'WONK' 1,
+    'opsz' 32;
+  font-weight: 820;
+  font-size: clamp(18px, 1.8vw, 22px);
+  margin: 0;
+  letter-spacing: -0.03em;
+  color: #143f31;
+}
+.journey-bar p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 650;
+  color: #3a5649;
+}
+.journey-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.journey-controls .round {
+  width: 40px;
+  height: 40px;
+}
+.journey-controls .journey-exit {
+  background: #f4e6d2;
+  color: #7d3e1e;
+}
+.speed-pill {
+  height: 40px;
+  min-width: 46px;
+  padding: 0 11px;
+  border-radius: 20px;
+  background: #efeedc;
+  font-size: 13px;
+  font-weight: 900;
+  color: #1f503a;
+}
+.speed-pill:hover {
+  background: #dce7cf;
 }
 .details {
   position: absolute;
@@ -537,42 +743,62 @@ h2 {
 }
 @media (max-width: 680px) {
   :root {
-    --edge: 17px;
+    --edge: 15px;
     --nav-h: clamp(67px, 17.4vw, 85px);
     --bottom: max(env(safe-area-inset-bottom), 23px);
   }
   header {
-    top: max(env(safe-area-inset-top), 21px);
+    top: max(env(safe-area-inset-top), 19px);
     align-items: center;
   }
   .brand {
     gap: 6px;
   }
   .brand img {
-    width: clamp(39px, 11vw, 52px);
+    width: clamp(32px, 9.2vw, 44px);
   }
   h1 {
-    font-size: clamp(21px, 5.75vw, 29px);
+    font-size: clamp(17px, 4.7vw, 25px);
+    white-space: nowrap;
   }
   .brand span {
-    font-size: clamp(7px, 1.91vw, 9px);
-    letter-spacing: 0.19em;
+    font-size: clamp(6.8px, 1.8vw, 8.5px);
+    letter-spacing: 0.16em;
   }
   .tools {
-    gap: 9px;
+    gap: 6px;
   }
-  .journal span {
+  .journal span,
+  .voyage span {
     display: none;
   }
-  .journal {
+  .journal,
+  .voyage {
     padding: 0;
   }
   .tool {
-    height: 40px;
-    min-width: 40px;
+    height: 37px;
+    min-width: 37px;
   }
   .tool svg {
-    width: 20px;
+    width: 18px;
+  }
+  .journey-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+    padding: 14px 16px;
+    border-radius: 24px;
+    width: 94vw;
+  }
+  .journey-bar h3 {
+    font-size: 18px;
+  }
+  .journey-bar p {
+    font-size: 13px;
+  }
+  .journey-controls {
+    justify-content: flex-end;
   }
   nav {
     padding: 5px;
@@ -591,10 +817,10 @@ h2 {
     height: clamp(30px, 8.7vw, 46px);
   }
   .paper {
-    padding: 28px 14px 22px;
+    padding: 26px 14px 20px;
   }
   .paper h2 {
-    font-size: 26px;
+    font-size: 25px;
   }
   .entries {
     gap: 6px;
@@ -603,7 +829,7 @@ h2 {
     font-size: 14px;
   }
   .entries img {
-    width: 52px;
+    width: 50px;
   }
 }
 @media (max-height: 620px) {
@@ -632,10 +858,21 @@ h2 {
   .tool svg {
     width: 18px;
   }
-  .journal {
+  .journal,
+  .voyage {
     padding: 0 12px;
   }
   .hint {
+    display: none;
+  }
+  .journey-bar {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 15px;
+    border-radius: 22px;
+    width: min(620px, 92vw);
+  }
+  .journey-bar p {
     display: none;
   }
   nav {
@@ -730,28 +967,40 @@ h2 {
   nav button {
     font-size: clamp(8px, 2.52vw, 11px);
   }
+  .journal,
+  .voyage {
+    padding: 0;
+  }
 }
 @media (max-width: 370px) {
   :root {
-    --edge: 11px;
+    --edge: 9px;
   }
   .tools {
-    gap: 7px;
+    gap: 4px;
   }
   .tool {
-    height: 36px;
-    min-width: 36px;
+    height: 32px;
+    min-width: 32px;
+  }
+  .tool svg {
+    width: 16px;
+  }
+  .brand {
+    gap: 5px;
   }
   .brand img {
-    width: 34px;
+    width: 28px;
   }
   h1 {
-    font-size: 20px;
+    font-size: 15.5px;
   }
   .brand span {
-    font-size: 7px;
+    font-size: 6px;
+    letter-spacing: 0.12em;
   }
-  .near .brand:before {
+  .near .brand:before,
+  .twilight .brand:before {
     inset: -5px -9px -5px -5px;
     border-radius: 16px;
   }
